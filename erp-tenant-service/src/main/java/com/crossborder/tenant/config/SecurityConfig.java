@@ -62,11 +62,11 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/auth/**").permitAll()
                 .requestMatchers("/actuator/**").permitAll()
                 // 管理端租户管理（列表/看板/账单/用量/套餐）—— 与其它 ERP 服务一致
-                .requestMatchers("/api/tenant/**").permitAll()
+                .requestMatchers("/api/tenant/**").authenticated()
                 // 租户自助接口：必须带 tenant JWT
                 .requestMatchers("/api/v1/tenant/**").authenticated()
                 .requestMatchers("/api/v1/platforms/**").authenticated()
-                .anyRequest().permitAll())
+                .anyRequest().authenticated())
             .addFilterBefore(tenantJwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
