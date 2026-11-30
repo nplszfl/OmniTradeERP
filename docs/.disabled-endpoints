@@ -4,12 +4,29 @@
 #    `docs/.allowed-domains` 只管 **host** → `github.com` 在白名单里 →
 #    `https://github.com/<owner>/<repo>/discussions` 这种**白名单域名下的死路径**
 #    一律**放行** → **假绿**。
-#    而本仓库 `has_discussions=false` → 该端点 **HTTP 410 Gone** → 点开就是死链。
 #    📌 **host 合法 ≠ 页面存在** —— 路径也要查。
 #
 # ── 格式 ───────────────────────────────────────────────────────────────
 #   <路径片段>        # 一行一个，# 之后是备注
 #
 # ── 当前清单 ───────────────────────────────────────────────────────────
-/discussions          # 本仓库 has_discussions=false → GitHub API 返回 410 Gone
 /blob/main           # 本仓库默认分支是 **master**（不是 main）→ blob/main 下任何文件都是 404
+#
+# ── 📌 已移除的条目（2026-11-29）─────────────────────────────────────
+# ~~/discussions~~   # 原来写着「本仓库 has_discussions=false → GitHub API 返回 410 Gone」
+#                     # → **这条是陈旧的**（2026-11-29 实测推翻）：
+#                     #   gh api repos/nplszfl/OmniTradeERP --jq '.has_discussions'  → **true**
+#                     #   curl -o /dev/null -w '%{http_code}' .../discussions          → **200**
+#                     #   GraphQL hasDiscussionsEnabled → **true**，且已有 6 个分类：
+#                     #     Announcements / General / Ideas / Polls / Q&A / Show and tell
+#                     # → 仓库**确实开了 Discussions**，而这份黑名单还写着「没开」
+#                     #   → **真相来源陈旧**（规则 33：真相来源必须能自动跟上）
+#                     # → 直接后果：`README.en.md` 的「💬 Ask a question」链接
+#                     #   被闸门判成**死链** → **第 67 道闸门持续报红** → CI 三个 workflow 全红
+#                     #   （实测 2026-11-28 run 46139091007 / 46139091075 / 46139565153 全 failure）
+#                     # → 而这条链接**在 GitHub 上点得开** → 是闸门在骗人，不是链接在骗人。
+#                     # ✅ 解法 = 把条目删掉（而不是放宽闸门）—— 让黑名单回到「真的禁用」的语义。
+#                     # 📌 **教训**：黑名单是**「我们没有这个东西」的断言**，
+#                     #     不是「我懒得查」的垃圾桶。仓库状态变了 → **要回来删条目**。
+#                     #     新增/删除仓库级功能（Discussions / Wiki / Projects / Sponsors）
+#                     #     之后，**必须**回来看这个文件。

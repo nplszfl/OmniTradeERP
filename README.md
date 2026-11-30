@@ -54,7 +54,7 @@
 | **技术栈** | Java 21 + Vue 3 + Spring Cloud | Java 8 + Vue 2 | Python + Django |
 | **微服务架构** | ✅ 完整生态 Nacos/Sentinel/Gateway | ⚠️ 单体 | ❌ 无 |
 | **部署方式** | Docker/K8s/裸机 全部支持 | 仅Docker | 手动部署 |
-| **代码质量** | 70+单元测试覆盖 | 少量测试 | 无测试 |
+| **代码质量** | 1140个单元测试覆盖 | 少量测试 | 无测试 |
 | **开源协议** | MIT 完全开放 | GPL限制 | AGPL限制 |
 | **维护活跃度** | 🟢 每日更新 | 🟡 半年更新 | 🔴 已停更 |
 
@@ -291,9 +291,11 @@ OmniTradeERP/
 ├── erp-platform-service/       # 平台API (:8082) - Amazon/eBay/Shopee/Lazada/TikTok
 ├── erp-product-service/        # 商品服务 (:8083)
 ├── erp-user-service/           # 用户服务 (:8084)
+├── erp-customer-service/       # 客户服务 (:8085)
 ├── erp-inventory-service/      # 库存服务 (:8094)
 ├── erp-warehouse-service/      # 仓库服务 (:8092)
 ├── erp-finance-service/        # 财务服务 (:8090)
+├── erp-tenant-service/         # 多租户服务 (:8095) - 租户隔离/平台凭证/数据完整性
 │
 # 🔥 AI服务 (v1.5.0+)
 ├── erp-pricing-service/         # 💰 智能定价 (:8087)
@@ -307,12 +309,18 @@ OmniTradeERP/
 ├── erp-inventory-alert-service/ # ⚠️ 库存预警服务 (:8086) - 滞销商品检测、低库存预警
 ├── erp-anomaly-detection-service/  # 🤖 AI订单异常检测 (:8138) - 规则引擎+AI评分双层融合
 ├── erp-product-recommendation-service/  # 🎯 AI智能选品推荐 (:8139) - 多因子加权评分+趋势预测+风险评估
+├── erp-social-commerce-service/ # 🛍️ 社交电商服务 (:8096) - 达人带货/内容种草
+├── erp-analytics-service/       # 📊 数据分析服务 (:8097) - 竞品定价数据分析
+├── erp-logistics-service/       # 🚚 物流服务 (:8100) - 物流跟踪/运费试算
 │
 ├── erp-web/                    # 前端 (Vue 3)
 ├── docker/                     # Docker配置
 ├── k8s/                        # Kubernetes配置
 └── database/                   # 数据库脚本
 ```
+
+> 📌 完整的服务端口表（**23 个**，与 `application.yml` 同源）：
+> 见 [docs/Architecture.md](docs/Architecture.md)。
 
 ---
 

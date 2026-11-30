@@ -8,7 +8,7 @@ on:
 # 📌 **并发组**（2026-11-18）—— 与另两个 workflow 同一个要求。
 #    tag 触发时一个 tag 只会对应一个 run，但**同一个 tag 重推**会再起一轮 →
 #    没有并发组时两轮并存 → 白白抢 runner。
-#    ⚠️ 这里用 `cancel-in-progress: true` → 重推同一个 tag 会取消上一轮（旧 tag 的产物已过时）。
+# ⚠️ 这里用 `cancel-in-progress: true` → 重推同一个 tag 会取消上一轮（旧 tag 的产物已过时）。
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -21,6 +21,45 @@ jobs:
     name: Create Release
     runs-on: ubuntu-latest
 
+    # 📌 **2026-11-29 修：`contents: write` 是「能不能发 Release」的决定性开关**。
+    #
+    #    🔴 **病灶（实测 run 46139565153 的日志里就有证据）**：
+    #        GitHub 把 runner 的实际 token 权限打印在每一行日志开头：
+    #            GITHUB_TOKEN Permissions
+    #            Contents: read
+    #            Metadata: read
+    #            Packages: read
+    #        → **只有 read**，一个字节都写不进去。
+    #        而本仓库的仓库级设置是：
+    #            gh api repos/nplszfl/OmniTradeERP/actions/permissions/workflow
+    #            → {"default_workflow_permissions": "read"}
+    #        → **workflow 不写 `permissions:` 时，token 就是 read**。
+    #
+    #    ⚠️ **这条是「修了 heredoc 也照样发不出 Release」的那一层**：
+    #        上一版把 `echo "key=多行"` 改成 heredoc 语法，只解决了
+    #        `##[error]Invalid format '### 更新内容'`（**解析期**失败）；
+    #        就算解析过了，`softprops/action-gh-release` 调
+    #        `POST /repos/{owner}/{repo}/releases` 依然会拿到：
+    #            ##[error]Resource not accessible by integration
+    #            HTTP 403
+    #        → **Release 依然发不出来**。
+    #        📌 action 自己的 README 写得很清楚：
+    #            ### Permissions
+    #            This Action requires the following permissions on the GitHub integration token:
+    #            permissions:
+    #              contents: write
+    #
+    #    📌 **为什么以前没人发现**：v1.6.0 的 Release 是**手工发的**
+    #        （`gh release create`），没走这个 workflow → workflow 坏着也没人知道。
+    #        → 而 v1.5.0（2026-05-08）之后的 6 个半月里，
+    #          **每次推 tag 都失败了**（run 46139565153 就是 v1.6.0 那次）。
+    #
+    #    ✅ 修法 = job 级显式声明 `contents: write`。
+    #    📌 **为什么不用 `write-all`**：最小权限原则 ——
+    #        这个 job 只需要写 Release，不需要写仓库内容。
+    permissions:
+      contents: write
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
@@ -31,26 +70,60 @@ jobs:
         VERSION=${GITHUB_REF#refs/tags/v}
         echo "version=$VERSION" >> $GITHUB_OUTPUT
 
+    # 📌 **2026-11-29 修：多行输出必须用 heredoc 语法**。
+    #
+    #    🔴 **病灶**（实测 run 46139565153 失败）：
+    #        echo "release_notes=## 跨境电商ERP系统 ...
+    #
+    #        ### 更新内容
+    #        - 完善平台API对接
+    #        ..." >> $GITHUB_OUTPUT
+    #
+    #        → `echo "key=value"` 只能写**单行**。值里有换行时，GitHub 的
+    #          `output` 命令会把**第二行当成另一个 key** 去解析 →
+    #        → ##[error]Unable to process file command 'output' successfully.
+    #        → ##[error]Invalid format '### 更新内容'
+    #        → **整个 Release job 挂掉** → tag 推上去但 Release 永远发不出来。
+    #
+    #    📌 **而且它把「发版」这件事整个卡死了**：
+    #        v1.5.0 (2026-05-08) → v1.6.0 (2026-11-28) 断了 **6 个半月**，
+    #        期间推 tag 都没能生成 Release 页面。
+    #
+    #    ✅ **GitHub 官方的多行写法** = heredoc 分隔符：
+    #        {key}<<EOF
+    #        ...多行内容...
+    #        EOF
+    #        → 值原样保留换行。
+    #    📌 **分隔符必须独占一行**，且**不能**是内容里出现过的那一行。
     - name: Generate Release Notes
       id: release_notes
       run: |
-        echo "release_notes=## 跨境电商ERP系统 ${{ steps.version.outputs.version }}
+        {
+          echo "release_notes<<RELEASE_EOF"
+          echo "## 跨境电商ERP系统 ${{ steps.version.outputs.version }}"
+          echo ""
+          echo "### 更新内容"
+          echo "- 完善平台API对接"
+          echo "- 添加单元测试"
+          echo "- 添加CI/CD自动化"
+          echo ""
+          echo "### 快速开始"
+          echo '```bash'
+          echo "cp .env.example .env"
+          echo 'echo "JWT_SECRET=$(openssl rand -base64 32)" >> .env'
+          echo "docker-compose up -d"
+          echo '```'
+          echo "> JWT_SECRET 必填（仓库里不留默认值）：不设置 compose 会在启动前直接报错。"
+          echo "RELEASE_EOF"
+        } >> $GITHUB_OUTPUT
 
-        ### 更新内容
-        - 完善平台API对接
-        - 添加单元测试
-        - 添加CI/CD自动化
-
-        ### 快速开始
-        \`\`\`bash
-        cp .env.example .env
-        echo "JWT_SECRET=$(openssl rand -base64 32)" >> .env
-        docker-compose up -d
-        \`\`\`
-        > JWT_SECRET 必填（仓库里不留默认值）：不设置 compose 会在启动前直接报错。" >> $GITHUB_OUTPUT
-
+    # 📌 **换成 `softprops/action-gh-release@v2`** —— 原来的 `actions/create-release@v1`
+    #    已在 **2021-03-03 被官方归档**（实测 `gh api repos/actions/create-release`
+    #    → `"archived": true`）。
+    #    📌 归档的 action = **不再修 bug、不再接 GitHub 新 API** → 运行时随时可能炸。
+    #    ✅ v2 支持多行 body（正文里本来就含代码块）→ 和上面的 heredoc 修复配套。
     - name: Create GitHub Release
-      uses: actions/create-release@v1
+      uses: softprops/action-gh-release@v2
       with:
         tag_name: ${{ github.ref }}
         name: Release ${{ steps.version.outputs.version }}

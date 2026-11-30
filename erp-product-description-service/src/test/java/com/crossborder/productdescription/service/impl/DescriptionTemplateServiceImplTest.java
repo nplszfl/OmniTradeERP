@@ -1,8 +1,12 @@
 package com.crossborder.productdescription.service.impl;
 
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.crossborder.productdescription.entity.DescriptionTemplate;
 import com.crossborder.productdescription.mapper.DescriptionTemplateMapper;
 import com.crossborder.productdescription.service.DescriptionTemplateService;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -41,6 +45,28 @@ class DescriptionTemplateServiceImplTest {
 
     private DescriptionTemplateMapper mapper;
     private DescriptionTemplateService service;
+
+    @BeforeAll
+    static void initTableInfo() {
+        // 📌 **MyBatis-Plus 3.5.x 坑（2026-11-29 修）**：
+        //    `lambdaQuery()` 里的 `DescriptionTemplate::getEnabled` 是**方法引用**，
+        //    MyBatis-Plus 要把它解析成**列名**（`enabled`）→ 它靠 `TableInfo` 缓存。
+        //    🔴 **纯 Mockito 单测里没有 Spring 容器** → 没人跑 MyBatis 的
+        //    `TableInfoHelper.initTableInfo(...)` → 缓存是空的
+        //    → 调 `getTargetSql()` 时抛：
+        //        MybatisPlusException: can not find lambda cache for this entity
+        //           [com.crossborder.productdescription.entity.DescriptionTemplate]
+        //    → `onlyEnabledTemplatesAreListed` 这条**专门断言 enabled 条件真的下推到 SQL**
+        //       的用例**直接报错**，不是断言失败 —— 也就是说
+        //       **「enabled 有没有下推到 SQL」这件事当时根本没被验证过**。
+        //    ✅ 修法 = 手工初始化 TableInfo（本仓库既有写法，见
+        //       `erp-purchase-service` 的 `PurchaseForecastServiceImplTest` 等 14 处）。
+        MapperBuilderAssistant builderAssistant =
+                new MapperBuilderAssistant(new MybatisConfiguration(), "");
+        builderAssistant.setCurrentNamespace(
+                "com.crossborder.productdescription.mapper.DescriptionTemplateMapper");
+        TableInfoHelper.initTableInfo(builderAssistant, DescriptionTemplate.class);
+    }
 
     @BeforeEach
     void setUp() {

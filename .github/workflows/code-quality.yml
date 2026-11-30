@@ -222,6 +222,10 @@ jobs:
         python3 scripts/check-business-error-status.py
         # 📌 **文档数字一致性**（规则 51）
         python3 scripts/check-doc-compose-counts.py
+        # 📌 **对外宣称的「数量」不许漂**（规则 51 的门面版 · 第 82 道闸门 · 2026-11-29）
+        #    README 的「81 道闸门 / 70+ 单元测试 / N 个微服务」每天都可能过期
+        #    → 访客发现对不上 → 判定「文档不可信」→ 掉头走（漏斗流失点）
+        python3 scripts/check-doc-claim-counts.py
         # 📌 **MySQL init 执行顺序** —— 种子必须排在建表之后（规则 61）
         python3 scripts/check-init-sql-exec-order.py
         # 📌 **workflow 脚本引用**（文件存在 + job 有 checkout）

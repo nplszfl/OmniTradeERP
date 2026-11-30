@@ -519,6 +519,15 @@ jobs:
     # 📌 **文档数字一致性**（规则 51）：手写的数字会静默过期 —— 没人发现
     - name: 文档数字（compose 服务数 ↔ 实际 services 数）
       run: python3 scripts/check-doc-compose-counts.py
+    # 📌 **对外宣称的「数量」不许漂**（规则 51 的门面版 · 第 82 道闸门 · 2026-11-29）
+    #    README 写着「81 automated quality gates」→ 实际已经 82 道；
+    #    「70+ 单元测试」→ 实际 1140 个 @Test。
+    #    → 这些数字**每天都可能过期**（每加一道闸门 / 一个服务 / 一批测试就变一次）
+    #    → 访客点进来发现对不上 → 「这项目文档不可信」→ 直接掉头走（漏斗流失）
+    #    📌 判据：微服务数 = 根 pom 的 service 模块数 / 闸门数 = scripts/check-*.py 数
+    #           / 测试数**不许吹大**（允许「70+」这种保守写法）
+    - name: 文档数量声明（微服务数 / 闸门数 / 测试数）
+      run: python3 scripts/check-doc-claim-counts.py
 
     # 📌 **MySQL init 执行顺序** —— 种子必须排在建表之后（规则 61）
     #    📌 **为什么需要它**：docker-entrypoint 按**目标文件名**字母序执行 initdb.d，
@@ -638,6 +647,18 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         python3 scripts/check-action-versions.py --deep --strict
+
+    # 📌 **workflow 里的「写仓库」操作必须拿到写权限**（第 83 道闸门 · 2026-11-29）
+    #    🔴 **病灶**：release.yml 用 `softprops/action-gh-release` 创建 Release，
+    #       但 job **没声明 `permissions`** → 而本仓库的仓库级设置是
+    #       `default_workflow_permissions: read` → token 只有 **read**
+    #       → ##[error]Resource not accessible by integration（HTTP 403）
+    #       → **推 tag 也发不出 Release**。
+    #       📌 这是「发不出 Release」的**第二道独立的门**（第一道是
+    #          `$GITHUB_OUTPUT` 多行写法）—— 修一道只能走到下一道。
+    #    📌 证据在 run 46139565153 的日志里（GitHub 会打印 runner 的实际 token 权限）。
+    - name: Workflow 写仓库权限（token 够不够写）
+      run: python3 scripts/check-workflow-write-permissions.py
 
     # 📌 **下面 3 个闸门必须是独立的 step，不能合进上面那个** ——
     #    合在一起的话，CI 界面上 k8s 闸门失败会挂在「Action 版本存在性」名下，
