@@ -294,6 +294,19 @@ jobs:
     - name: 测试与时钟无关（now() + 子日位移 × 按天分桶 → 时间炸弹测试）
       run: python3 scripts/check-test-clock-independence.py
 
+    # 📌 **「按日历锚定的测试」**（第 84 道闸门）——
+    #    🔴 **2026-11-30 23:59 CI 实测红**：master 的 `Backend Build & Test` 挂在
+    #       `AnalyticsRepositoryH2Test.dailyAggregatesMustBucketByCorrectDay`
+    #       → 「结果里没有上月那单所在的 2026-10-30」。
+    #    根因 = 一颗**按月锚定**的时间炸弹：种子「上月那单」种在「本月 1 号 - 2 天」，
+    #    而按天聚合的窗口是固定 30 天 → **今天是 29/30/31 号时它天然掉出窗口**
+    #    → **每年 29 天** CI 必红，白天自己又好了 → 极难定位。
+    #    📌 第 35 道闸门查不到它：它管「子日位移」，本缺陷是「**按月位移**」
+    #       （第 35 道的 docstring 自己写了这个盲区）。
+    #    判据 = ①「按日历锚定」+ ②「固定宽度窗口」+ ③「**没有**穷举证明」→ 才报。
+    - name: 按日历锚定的测试（跨月边界 × 固定窗口 → 时间炸弹测试）
+      run: python3 scripts/check-calendar-anchored-test.py
+
     # 📌 **「部署通知不许谎报成功」**（第 37 道闸门）——
     #    `deploy-k8s` 没配 KUBE_CONFIG 时会**跳过全部真实部署 step**，
     #    但 job 结论仍是 `success` → 下游若把 `success()` 翻译成「部署成功」，

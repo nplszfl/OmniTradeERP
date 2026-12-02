@@ -1,12 +1,13 @@
 package com.crossborder.analytics.repository;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -37,10 +38,55 @@ import java.util.Map;
  */
 @Slf4j
 @Repository
-@RequiredArgsConstructor
 public class AnalyticsRepository {
 
     private final JdbcTemplate jdbcTemplate;
+
+    /**
+     * 🔴 **本类所有「今天 / 本月 / 窗口起点」的判定都必须走这个时钟**，不许直接
+     * {@code LocalDate.now()}（理由见 {@link #today()}）。
+     */
+    private final Clock clock;
+
+    /**
+     * 生产构造器 —— Spring 走这个，注入**系统时钟**。
+     *
+     * 📌 写成两个构造器而不是用 Lombok 的 {@code @RequiredArgsConstructor}：
+     * 因为 {@link Clock} 必须有**默认值**（{@link Clock#systemDefaultZone()}），
+     * 而 Spring 容器里**没有** {@code Clock} bean（除非显式声明）→
+     * 只留一个 {@code (JdbcTemplate, Clock)} 构造器的话，容器启动直接
+     * {@code NoSuchBeanDefinitionException}。
+     * → 所以：容器注入时用系统时钟，测试时用 {@link #AnalyticsRepository(JdbcTemplate, Clock)}。
+     */
+    @Autowired
+    public AnalyticsRepository(JdbcTemplate jdbcTemplate) {
+        this(jdbcTemplate, Clock.systemDefaultZone());
+    }
+
+    /** 测试用构造器 —— 可以注入一个**固定时钟**，把「今天」钉死。 */
+    public AnalyticsRepository(JdbcTemplate jdbcTemplate, Clock clock) {
+        this.jdbcTemplate = jdbcTemplate;
+        this.clock = clock;
+    }
+
+    /**
+     * 「今天」 —— <b>唯一真相来源</b>。
+     *
+     * <p>🔴 <b>为什么必须走注入的时钟</b>（2026-12-01 实测）：</p>
+     * <p>这个类原来在 5 个地方直接写 {@code LocalDate.now()} → 于是
+     * <b>「今天是哪天」由运行测试的那一刻决定</b> → 任何依赖「今天」的断言
+     * 都必须在<b>每个月的 29/30/31 号</b>重新验证一遍（因为「本月 1 号 - 2 天」
+     * 会掉出「近 30 天」窗口）→ 每年 <b>29 天</b> CI 必红、白天自己又好了。</p>
+     * <p>实测 2026-11-30 的 CI 就是这么红的：</p>
+     * <pre>
+     *   AssertionError: 结果里没有上月那单所在的 2026-10-30
+     * </pre>
+     * <p>→ 把时钟做成<b>可注入</b>的之后，测试可以<b>把今天钉死</b>，
+     * 「今天是哪天」从此<b>不再是变量</b>。</p>
+     */
+    private LocalDate today() {
+        return LocalDate.now(clock);
+    }
 
     // ---------------------------------------------------------------- 记录模型
 
@@ -106,10 +152,10 @@ public class AnalyticsRepository {
             //    被下面的 catch 吞掉 → 看板「今日/昨日/本月销售额」**恒为 0**，
             //    而且页面上只有一条 WARN 日志，看起来一切正常。
             //    （同一个坑 InventoryNameResolver 已经修过一次，注释还在那儿。）
-            LocalDate day = LocalDate.now();
+            LocalDate day = today();
             LocalDateTime dayStart = day.atStartOfDay();
             LocalDateTime nextDayStart = day.plusDays(1).atStartOfDay();
-            BigDecimal today = sumOrders("create_time >= ? AND create_time < ?", dayStart, nextDayStart);
+            BigDecimal todaySales = sumOrders("create_time >= ? AND create_time < ?", dayStart, nextDayStart);
             BigDecimal yesterday = sumOrders("create_time >= ? AND create_time < ?",
                     day.minusDays(1).atStartOfDay(), dayStart);
             BigDecimal month = sumOrders("create_time >= ?", day.withDayOfMonth(1).atStartOfDay());
@@ -120,7 +166,7 @@ public class AnalyticsRepository {
             long shipped = countOrders("status = 'SHIPPED'");
             long completed = countOrders("status IN ('COMPLETED','DELIVERED','SUCCESS')");
 
-            return new SalesSummary(nz(today), nz(yesterday), nz(month), nz(total),
+            return new SalesSummary(nz(todaySales), nz(yesterday), nz(month), nz(total),
                     totalOrders, pending, shipped, completed);
         } catch (Exception e) {
             log.warn("查询销售汇总失败，返回空值: {}", e.getMessage());
@@ -152,7 +198,7 @@ public class AnalyticsRepository {
         Map<Integer, HourlyAggregate> bucket = new java.util.TreeMap<>();
         try {
             // 📌 今天的时间窗用参数传（MySQL 方言 CURDATE() 在 H2 不认，详见 getSalesSummary）
-            LocalDate day = LocalDate.now();
+            LocalDate day = today();
             List<HourlyAggregate> rows = jdbcTemplate.query(
                     "SELECT HOUR(create_time) AS h, COUNT(*) AS cnt, "
                             + "COALESCE(SUM(order_amount), 0) AS rev "
@@ -186,7 +232,7 @@ public class AnalyticsRepository {
      */
     public List<DailyAggregate> getDailyAggregates(int days) {
         int span = days <= 0 ? 30 : Math.min(days, 365);
-        LocalDate from = LocalDate.now().minusDays(span - 1L);
+        LocalDate from = today().minusDays(span - 1L);
 
         Map<LocalDate, DailyAggregate> bucket = new LinkedHashMap<>();
         try {
@@ -571,7 +617,7 @@ public class AnalyticsRepository {
     public long getTodayOrderCount() {
         try {
             // 📌 今天的窗口用参数传（不要 CURDATE()，H2 不认）
-            LocalDate day = LocalDate.now();
+            LocalDate day = today();
             Long v = jdbcTemplate.queryForObject(
                     "SELECT COUNT(*) FROM erp_order.t_order "
                             + "WHERE deleted = 0 AND create_time >= ? AND create_time < ?",
@@ -670,7 +716,7 @@ public class AnalyticsRepository {
      */
     public List<DailyAggregate> getSkuDailySales(String sku, int days) {
         int span = days <= 0 ? 30 : Math.min(days, 365);
-        LocalDate from = LocalDate.now().minusDays(span - 1L);
+        LocalDate from = today().minusDays(span - 1L);
         try {
             return jdbcTemplate.query(
                     "SELECT DATE(o.create_time) AS d, SUM(oi.quantity) AS qty, "
