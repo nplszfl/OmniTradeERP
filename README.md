@@ -2,7 +2,7 @@
 
 <div align="center">
 
-[🌐 English](README.en.md) · [📖 详细文档](docs/Home.md) · [💬 交流群](#-交流与支持) · [🚀 快速开始](#-5分钟快速启动)
+[🌐 English](README.en.md) · [📖 详细文档](docs/Home.md) · [💬 Discussions](https://github.com/nplszfl/OmniTradeERP/discussions) · [🚀 快速开始](#-5分钟快速启动)
 
 [![Java](https://img.shields.io/badge/Java-21-brightgreen.svg)](https://www.oracle.com/java/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.5-brightgreen.svg)](https://spring.io/projects/spring-boot)
@@ -23,7 +23,7 @@
 
 ### "这是你见过最硬核的跨境电商开源ERP"
 
-[📖 详细文档](docs/Home.md) · [💬 交流群](#-交流与支持) · [🚀 快速开始](#-5分钟快速启动)
+[📖 详细文档](docs/Home.md) · [💬 Discussions](https://github.com/nplszfl/OmniTradeERP/discussions) · [🚀 快速开始](#-5分钟快速启动)
 
 </div>
 
@@ -474,7 +474,7 @@ A: 配置DeepSeek/OpenAI API Key即可，详细见文档。
 A: 使用不需要，改的话需要Java基础。
 
 **Q: 有问题找谁？**
-A: GitHub提Issue，或加微信群（见下方）。
+A: GitHub 提 Issue（技术问题）或发 Discussions（想法/讨论），见下方。
 
 ---
 
@@ -484,7 +484,12 @@ A: GitHub提Issue，或加微信群（见下方）。
 |------|------|
 | ⭐ GitHub Star | [点我Star](https://github.com/nplszfl/OmniTradeERP) |
 | 🐛 问题反馈 | [GitHub Issues](https://github.com/nplszfl/OmniTradeERP/issues) |
+| 💬 讨论交流 | [GitHub Discussions](https://github.com/nplszfl/OmniTradeERP/discussions)（已启用） |
 | 📖 在线文档 | [仓库内文档](docs/Home.md)（本项目**尚未部署**公网环境 → 没有可访问的在线站点） |
+
+> 📌 **暂时没有微信群。** 建群需要实名和持续的群管理成本，目前精力都放在把功能补齐上。
+> 交流请用 GitHub Issues（技术问题）或 Discussions（想法、讨论）——
+> **这两个都是公开的**，回答能帮到后面遇到同样问题的人。
 
 ---
 
