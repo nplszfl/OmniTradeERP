@@ -1,12 +1,14 @@
 package com.crossborder.inventoryprediction.controller;
 
 import com.crossborder.inventoryprediction.dto.AccuracyEvaluation;
+import com.crossborder.inventoryprediction.dto.InventoryTurnoverVO;
 import com.crossborder.inventoryprediction.dto.PredictionRequest;
 import com.crossborder.inventoryprediction.dto.PredictionResponse;
 import com.crossborder.inventoryprediction.dto.ReplenishmentSuggestion;
 import com.crossborder.inventoryprediction.dto.ReplenishmentSuggestionVO;
 import com.crossborder.inventoryprediction.dto.ServiceStatistics;
 import com.crossborder.inventoryprediction.service.InventoryPredictionService;
+import com.crossborder.inventoryprediction.service.InventoryTurnoverService;
 import com.crossborder.inventoryprediction.service.PredictionPersistenceService;
 import com.crossborder.inventoryprediction.service.ReplenishmentSuggestionService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -31,6 +33,7 @@ public class InventoryPredictionController {
     private final InventoryPredictionService inventoryPredictionService;
     private final ReplenishmentSuggestionService replenishmentSuggestionService;
     private final PredictionPersistenceService predictionPersistenceService;
+    private final InventoryTurnoverService inventoryTurnoverService;
 
     /**
      * **手动触发一轮预测落库**（与定时任务同一个入口）
@@ -178,8 +181,11 @@ public class InventoryPredictionController {
                     .days(span)
                     .build());
         }
+        // 📌 **2026-12-03 真查库存表**：原来这里是写死的 {@code List.of(1L,2L,3L,4L,5L)}
+        // → 不传 productId 时**永远只返回这 5 个写死的 ID**，
+        //    库存表里真实存在的产品一个都不出现 → 前端「周转率看板」恒为 5 行假数据。
         List<TurnoverVO> list = new java.util.ArrayList<>();
-        for (Long id : List.of(1L, 2L, 3L, 4L, 5L)) {
+        for (Long id : predictionPersistenceService.getMonitoredProductIds()) {
             list.add(TurnoverVO.builder()
                     .productId(id)
                     .turnover(inventoryPredictionService.calculateInventoryTurnover(id, span))
@@ -198,6 +204,40 @@ public class InventoryPredictionController {
         private Long productId;
         private Double turnover;
         private Integer days;
+    }
+
+    // ========== 周转率落库 + 历史（2026-12-03 新增）==========
+
+    /**
+     * **手动触发一轮库存周转率计算并落库**
+     *
+     * <p>📌 **2026-12-03 新增**：{@code inventory_turnover} 表
+     * <b>从建库起就存在</b>，却<b>从来没有写路径</b> → 表永远是空的 →
+     * 任何读它的报表/趋势图恒为空白，而 {@code GET /turnover} 接口
+     * <b>看上去完全正常</b>（实时算一个数返回）→ 「功能看起来在，数据从没产生过」。</p>
+     *
+     * <p>📌 与 {@code POST /run} 同一套路：**手动触发与定时任务走同一条代码路径**
+     * → 行为一致，不会出现「手动能跑、定时不能」。</p>
+     */
+    @Operation(summary = "手动触发一轮库存周转率计算（落库）")
+    @PostMapping("/turnover/run")
+    public InventoryTurnoverService.TurnoverRoundResult runTurnoverRound(
+            @RequestParam(defaultValue = "30") int periodDays) {
+        return inventoryTurnoverService.calculateAndPersistTurnover(periodDays);
+    }
+
+    /**
+     * 查某产品**已落库**的周转率历史
+     *
+     * <p>📌 与 {@code GET /turnover} 的区别：那个接口是<b>实时算</b>（只活在一次响应里），
+     * 这个接口读的是<b>真正写进表里的历史</b> → 有趋势、可对比、可留存。</p>
+     */
+    @Operation(summary = "查询库存周转率历史（已落库）")
+    @GetMapping("/turnover/{productId}/history")
+    public List<InventoryTurnoverVO> turnoverHistory(
+            @PathVariable Long productId,
+            @RequestParam(defaultValue = "20") Integer limit) {
+        return inventoryTurnoverService.getTurnoverHistory(productId, limit == null ? 20 : limit);
     }
 
     /**

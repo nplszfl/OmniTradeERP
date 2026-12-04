@@ -21,7 +21,9 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 库存预测服务实现
@@ -266,10 +268,10 @@ public class InventoryPredictionServiceImpl implements InventoryPredictionServic
 
         List<Long> lowStockProducts = new ArrayList<>();
 
-        // 模拟：检查所有产品
-        List<Long> allProducts = List.of(1L, 2L, 3L, 4L, 5L);
-
-        for (Long productId : allProducts) {
+        // 📌 **2026-12-03 真查库存表**：原来这里是写死的 {@code List.of(1L,2L,3L,4L,5L)}。
+        // 后果：库存表里没有这些产品时，这个接口**永远返回空列表**，
+        // 而日志说「检查库存不足」→ <b>看起来一切正常，实际什么都没查</b>（规则 55）。
+        for (Long productId : getMonitoredProductIds()) {
             ReplenishmentSuggestion suggestion = getReplenishmentSuggestion(productId, predictionDays);
             if (Boolean.TRUE.equals(suggestion.getNeedReplenishment())) {
                 lowStockProducts.add(productId);
@@ -314,7 +316,10 @@ public class InventoryPredictionServiceImpl implements InventoryPredictionServic
         log.info("🚀 开始优化库存结构...");
 
         // 1. 分析所有产品的周转率
-        List<Long> allProducts = List.of(1L, 2L, 3L, 4L, 5L);
+        // 📌 **2026-12-03 真查库存表**：原来这里是写死的 {@code List.of(1L..5L)}
+        // → 库存表里没有这些产品时，这个「优化」**什么都没分析**，
+        //    日志却说「库存结构优化完成 - 低周转率产品: 0, 高周转率产品: 0」→ **假绿**。
+        List<Long> allProducts = getMonitoredProductIds();
 
         int lowTurnoverCount = 0;
         int highTurnoverCount = 0;
@@ -338,6 +343,29 @@ public class InventoryPredictionServiceImpl implements InventoryPredictionServic
     }
 
     // ========== 私有方法 ==========
+
+    /**
+     * 受监控的产品ID —— <b>真查 {@code inventory} 表</b>（不是写死的 ID 列表）。
+     *
+     * <p>📌 **2026-12-03 新增**：原来 {@code warnLowStock} / {@code optimizeInventoryStructure}
+     * 都用写死的 {@code List.of(1L,2L,3L,4L,5L)} → 库存表里没有这些产品时，
+     * 两个接口都**在抓空气**，而日志说「检查库存不足」「库存结构优化完成」→ **假绿**
+     * （规则 55：判据必须匹配代码实际怎么写）。</p>
+     */
+    private List<Long> getMonitoredProductIds() {
+        List<Inventory> rows = inventoryRepository.findAll();
+        if (rows == null || rows.isEmpty()) {
+            log.warn("库存表没有任何产品记录 → 没有可监控的产品（不编造 ID 列表）");
+            return List.of();
+        }
+        Set<Long> ids = new LinkedHashSet<>();
+        for (Inventory inv : rows) {
+            if (inv.getProductId() != null) {
+                ids.add(inv.getProductId());
+            }
+        }
+        return new ArrayList<>(ids);
+    }
 
     /**
      * 获取历史销售数据 —— <b>真查 {@code sales_history} 表</b>。

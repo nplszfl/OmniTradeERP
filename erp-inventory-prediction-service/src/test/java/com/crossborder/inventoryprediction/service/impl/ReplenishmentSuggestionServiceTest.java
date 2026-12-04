@@ -4,6 +4,8 @@ import com.crossborder.inventoryprediction.dto.PredictionRequest;
 import com.crossborder.inventoryprediction.dto.PredictionResponse;
 import com.crossborder.inventoryprediction.dto.ReplenishmentSuggestion;
 import com.crossborder.inventoryprediction.dto.ReplenishmentSuggestionVO;
+import com.crossborder.inventoryprediction.entity.Inventory;
+import com.crossborder.inventoryprediction.repository.InventoryRepository;
 import com.crossborder.inventoryprediction.service.InventoryPredictionService;
 import com.crossborder.inventoryprediction.service.ReplenishmentSuggestionService;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,13 +32,20 @@ class ReplenishmentSuggestionServiceTest {
 
     private InventoryPredictionService predictionService;
     private JdbcTemplate jdbcTemplate;
+    private InventoryRepository inventoryRepository;
     private ReplenishmentSuggestionService service;
 
     @BeforeEach
     void setUp() {
         predictionService = mock(InventoryPredictionService.class);
         jdbcTemplate = mock(JdbcTemplate.class);
-        service = new ReplenishmentSuggestionServiceImpl(predictionService, jdbcTemplate);
+        inventoryRepository = mock(InventoryRepository.class);
+        service = new ReplenishmentSuggestionServiceImpl(predictionService, jdbcTemplate, inventoryRepository);
+
+        // 📌 **2026-12-03**：受监控产品列表从写死的 `List.of(1L..5L)` 改成**真查库存表**。
+        //    这里给出 5 个有库存记录的产品，让既有断言仍然成立。
+        when(inventoryRepository.findAll()).thenReturn(List.of(
+                inventoryOf(1L), inventoryOf(2L), inventoryOf(3L), inventoryOf(4L), inventoryOf(5L)));
 
         PredictionResponse prediction = new PredictionResponse();
         prediction.setProductId(1L);
@@ -51,6 +60,14 @@ class ReplenishmentSuggestionServiceTest {
                 any(org.springframework.jdbc.core.RowMapper.class),
                 any(Object.class)))
                 .thenReturn(null);
+    }
+
+    /** 造一条有库存记录的行（productId 是唯一被监控列表用到的字段） */
+    private Inventory inventoryOf(Long productId) {
+        Inventory inv = new Inventory();
+        inv.setProductId(productId);
+        inv.setQuantity(100);
+        return inv;
     }
 
     @Test

@@ -307,6 +307,25 @@ jobs:
     - name: 按日历锚定的测试（跨月边界 × 固定窗口 → 时间炸弹测试）
       run: python3 scripts/check-calendar-anchored-test.py
 
+    # 📌 **「有 DDL 无写路径」**（第 85 道闸门）——
+    #    🔴 **真实缺陷（2026-12-03 实测并已修）**：
+    #       `erp_inventory_prediction_db.inventory_turnover` 这张表**从建库起就存在**，
+    #       字段、索引全都设计好了 —— 但整个模块**没有实体、没有 Repository、没有写路径**
+    #       → **表永远是空的**。
+    #       而 `GET /api/v1/inventory-prediction/turnover` 接口**看上去完全正常**：
+    #       它实时算一个周转率返回给前端，页面也照样渲染数字
+    #       → **但那个数字只活在一次 HTTP 响应里** —— 没有历史、没有趋势、没有对比。
+    #    📌 **为什么已有闸门都没抓到**：
+    #       `check-sql-schema.py` 查的是「**代码引用的**表在不在 DDL 里」
+    #       → 这张表**没人引用** → 根本不进候选集 → 结构性盲区。
+    #    判据 = 每个 `database/<module>-service.sql` 的 `CREATE TABLE` 表，
+    #           必须能在对应模块 `src/main` 里找到写路径
+    #           （JPA `@Table`/`@TableName`、裸 SQL `INSERT/REPLACE/UPDATE`、MyBatis-Plus `BaseMapper`）。
+    #    📌 `chat_session` / `chat_message` 进**显式白名单并逐条写明理由**
+    #       （会话/消息故意存 Redis，见 `ChatSessionStore`）→ 豁免**可见**而非静默消失。
+    - name: 有 DDL 无写路径（建了表却没人往里写）
+      run: python3 scripts/check-ddl-write-path.py
+
     # 📌 **「部署通知不许谎报成功」**（第 37 道闸门）——
     #    `deploy-k8s` 没配 KUBE_CONFIG 时会**跳过全部真实部署 step**，
     #    但 job 结论仍是 `success` → 下游若把 `success()` 翻译成「部署成功」，

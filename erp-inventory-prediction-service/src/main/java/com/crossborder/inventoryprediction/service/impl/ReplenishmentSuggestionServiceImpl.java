@@ -4,6 +4,8 @@ import com.crossborder.inventoryprediction.dto.PredictionRequest;
 import com.crossborder.inventoryprediction.dto.PredictionResponse;
 import com.crossborder.inventoryprediction.dto.ReplenishmentSuggestion;
 import com.crossborder.inventoryprediction.dto.ReplenishmentSuggestionVO;
+import com.crossborder.inventoryprediction.entity.Inventory;
+import com.crossborder.inventoryprediction.repository.InventoryRepository;
 import com.crossborder.inventoryprediction.service.InventoryPredictionService;
 import com.crossborder.inventoryprediction.service.ReplenishmentSuggestionService;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +19,9 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -43,6 +47,12 @@ public class ReplenishmentSuggestionServiceImpl implements ReplenishmentSuggesti
      * 可能比实际库存还多。</p>
      */
     private final JdbcTemplate jdbcTemplate;
+
+    /**
+     * 📌 **2026-12-03 新增**：受监控产品列表改成<b>真查库存表</b>
+     * → 不再写死 {@code List.of(1L..5L)}。
+     */
+    private final InventoryRepository inventoryRepository;
 
     @Override
     public List<ReplenishmentSuggestion> generateSuggestions(Long productId) {
@@ -271,11 +281,23 @@ public class ReplenishmentSuggestionServiceImpl implements ReplenishmentSuggesti
     /**
      * 需要监控的产品ID列表
      *
-     * <p>⚠️ 目前是硬编码的（还没有商品表接入），
-     * 但比到处写 {@code List.of(1L..5L)} 好 —— 改一处即可。</p>
+     * <p>📌 **2026-12-03 真查库存表**：原来是写死的 {@code List.of(1L, 2L, 3L, 4L, 5L)}。
+     * 后果：库存表里没有这些产品时，<b>每一个接口都在「抓空气」</b> ——
+     * {@code /suggestions} 返回空列表、{@code /urgent} 返回空列表、
+     * 而日志说「获取紧急补货建议」→ <b>看起来一切正常，实际什么都没算</b>
+     * （规则 55：判据必须匹配代码实际怎么写）。</p>
+     *
+     * <p>📌 改成真查 {@code inventory} 表 —— 与
+     * {@code PredictionPersistenceServiceImpl.getMonitoredProductIds()} 同一口径。</p>
      */
     private List<Long> getMonitoredProductIds() {
-        return List.of(1L, 2L, 3L, 4L, 5L);
+        Set<Long> ids = new LinkedHashSet<>();
+        for (Inventory inv : inventoryRepository.findAll()) {
+            if (inv.getProductId() != null) {
+                ids.add(inv.getProductId());
+            }
+        }
+        return new ArrayList<>(ids);
     }
 
     @Override
