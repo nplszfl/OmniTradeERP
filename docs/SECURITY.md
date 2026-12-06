@@ -258,6 +258,39 @@ private static final String DEFAULT_PASSWORD = "admin123";
 
 ---
 
+### ~~风险 7：`erp-tenant-service` 兜底 `anyRequest().permitAll()` → **整个租户服务全开**~~ ✅ **已修（2026-12-06，外部 PR #17）**
+
+> 📌 **这条已从「残余风险」里划掉** —— 现实变了，文档必须跟着改。
+>
+> **病灶**（外部安全研究者 Peter Wilfahrt 通过 PR #17 报出，本仓库**第一个外部 PR**）：
+> `erp-tenant-service` 的 `SecurityConfig` 里，管理端整组 `/api/tenant/**` 是 `permitAll`，
+> 兜底也是 `anyRequest().permitAll()` → **这个服务所有接口都不用带 token**。
+>
+> **实测（修复前，本机 8095 端口）**：
+> ```
+> $ curl -s http://localhost:8095/api/tenant/list
+> 200  [{"id":"77777777-...","name":"杭州极客智造","domain":"hz-geek",...}]
+> ```
+> → **不带任何 token 就能读到真实租户数据**；`POST /api/tenant`（建租户）、
+> `PUT /api/tenant/{id}`、`DELETE /api/tenant/{id}`（软删）同样裸奔。
+> → 🔴 而 `check-account-authz.py` 的 **C1 只查 `erp-user-service`** → 这条缺陷**当时完全没人管**。
+>
+> **修法**：`/api/tenant/**` 改 `authenticated()`，兜底改 `anyRequest().authenticated()`（默认拒绝
+> default-deny），只白名单 `/api/v1/auth/**`、`/actuator/**` 和**接口文档路径**
+> （`/v3/api-docs/**`、`/swagger-ui/**` —— 不放行的话本服务的接口文档对访客彻底消失）。
+> → 并在 `check-account-authz.py` 加 **C5**：**任何引了 `spring-boot-starter-security` 的服务，
+> 兜底都不许 `permitAll`**（「引了安全框架」和「真的用上了安全框架」是两件事）。
+>
+> **反向验证**（注入原缺陷形状 → 闸门必须红 → 还原 → 必须绿）：见 `GROWTH-PLAN.md` 与
+> `scripts/check-account-authz.py` 的 C5 注释。
+>
+> 📌 **没有破坏「租户页面整页空白」那个老 bug**：实测 `erp-user-service` 登录签发的 token
+> 能通过 `erp-tenant-service` 的认证（两个服务读同一个 `${JWT_SECRET}`，
+> 且 user-service 的 token 缺 `tenantId` claim 时 `getTenantIdFromToken` 返回 null 而**不抛异常**
+> → 认证照样成立）。
+
+---
+
 ### 📌 整改清单（第 60 道闸门「已知边界」的落点）
 
 | # | 风险 | 档位 | 建议动作 | 状态 |
@@ -268,6 +301,7 @@ private static final String DEFAULT_PASSWORD = "admin123";
 | 4 | 网关零鉴权 | 中 | 网关加一层 JWT 校验 | ⬜ 待决策 |
 | 5 | 24 个服务无认证 | **高**（按服务逐个） | 照 `erp-user-service` 抄 | ⬜ 进行中 |
 | 6 | 重置口令可走 URL query → 明文进访问日志 | 中（需 ADMIN 角色；前端目前不踩） | 改 `@RequestBody`；或服务端随机生成只回传一次 | ✅ **已修**（2026-11-12，口令只认请求体；反向验证见第二节第 7 条） |
+| 7 | `erp-tenant-service` 兜底 `permitAll` → 整个服务全开 | **高**（未认证即可读写租户数据） | 改 `authenticated()` + 新增 C5 闸门守住 | ✅ **已修**（2026-12-06，外部 PR #17；实测 + 反向验证见上） |
 
 📌 **第 60 道闸门只守住第 2 条**（且是「新增的不许再犯」）；
 第 1/3/4/5 条是**它够不着的地方** —— 如实记在文档里，而不是硬塞进闸门凑数（规则 42 / 55）。

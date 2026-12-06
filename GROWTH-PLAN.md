@@ -253,7 +253,7 @@ gh pr list --repo nplszfl/OmniTradeERP --state all --limit 50 --json number
 
 ---
 
-## 📌 当前状态（2026-12-04 核实更新）
+## 📌 当前状态（2026-12-06 核实更新）
 
 > 📌 本段每次增长任务跑完都要更新 —— **这个文件是公开的，别让它过期到说谎**。
 
@@ -264,24 +264,27 @@ gh pr list --repo nplszfl/OmniTradeERP --state all --limit 50 --json number
 - ✅ **Day 1（附带）**：Analytics 月末时间炸弹修好 + 第 84 道闸门（`ae5a97a`）
 - ✅ **Day 1（附带）**：`inventory_turnover` 写路径接通 + 第 85 道闸门（`ca4467a`）
 - ✅ **Day 2 部分**：README 语言切换 ✅ 已有 / 徽章 ✅ 已有 / **根目录收敛 ❌ 未做**
-- ✅ **Day 3 部分**：Discussions 已开启（6 个分类 + 1 条欢迎帖）✅ / **截图 ❌ 未做**
-- ✅ **Day 4 部分**：Release 已发 v1.6.0（2026-11-28）✅ / **v1.7.0 未发**
+- ✅ **Day 3 部分**：Discussions 已开启 ✅ / 真实讨论帖 ✅ 已有 2 条（#16 欢迎帖 / #18「第一次认真聊聊」）/ **截图 ❌ 未做**
+- ✅ **Day 4 部分**：Release 已发 **v1.7.0**（2026-12-04）✅（此前写的「v1.7.0 未发」已过时）
 - ✅ **Day 4–6**：**全部 15 个 issue 已逐条核实并回复**（含负面 #8/#9/#12），空 issue #10/#13 已关闭
+- ✅ **Day 7（2026-12-06）**：**合并本仓库第一个外部 PR #17**（安全研究者 Peter Wilfahrt）——
+  `erp-tenant-service` 兜底 `anyRequest().permitAll()` → 整个服务全开（实测未带 token 就能读写真实租户数据）
+  → 改 `authenticated()`（默认拒绝）+ 新增 **C5** 闸门守住 + 4 条回归测试 + `docs/SECURITY.md` 补「风险 7」
 
 **下一步（按优先级）**
 1. ⬜ **真实截图**（本地跑起来截）→ `docs/images/*.png` → README 首屏放图
 2. ⬜ **根目录收敛**（13 个散乱 md → `docs/`，根目录只留 README/LICENSE/CONTRIBUTING）
-3. ⬜ **发 v1.7.0 Release**（自 v1.6.0 以来已积压大量 commit）
-4. ⬜ **发第一条真实 Discussions 讨论帖**（社区激活，目前只有欢迎帖）
-5. ⬜ **CONTRIBUTING 英文版**
-6. ⬜ **补 README 首屏一句话价值主张**（访客 3 秒内要懂「这是什么 + 怎么跑」）
+3. ⬜ **CONTRIBUTING 英文版**（外部贡献者入口 —— PR #17 证明外部人是真会来提 PR 的）
+4. ⬜ **README 首屏补「外部贡献者入口」**：SECURITY.md / CONTRIBUTING / Discussions 链接
+5. ⬜ **回 issue #11**（招聘合作）—— 🟠 需作者本人定口径（对外留什么联系方式），不能由 agent 代答
 
 **已知诚实残留**
 - ⚠️ **Star 141 / Fork 32 / Watch 0** —— 自 2026-11-28 起 Star **几乎没动**（141 → 141）
 - ⚠️ **Watch 仍为 0** —— 北极星指标没有起色，**阶段一没做完就不该开源源**
 - ⚠️ **截图 0 张** —— 访客看不到产品长什么样
 - ⚠️ **根目录 13 个散乱 md** —— 视觉上像「半成品」
-- ⚠️ **#6 / #11 两条商务类 issue 尚未回复**（付费内测 / 招聘合作）—— 需要作者本人定口径，不能由 agent 代答
+- ⚠️ **外部 PR 仍是 0（合并后）** —— PR #17 已合并进 master，但**合并后尚无新的外部 PR**
+- ⚠️ **issue #11 尚未回复**（招聘合作）—— 需要作者本人定口径，不能由 agent 代答
 - ⚠️ 财务四件套（应收应付 / 往来对账 / 收付款单据 / 坏账核销）**未实现** —— `FinanceType` 只有 INCOME/EXPENSE/REFUND
 - ⚠️ 采购退货 / 销售退货的**独立业务流程未实现** —— 只有枚举值，无单据实体
 - ⚠️ POS / 扫码枪 / 手机扫条码**未实现**
@@ -290,3 +293,7 @@ gh pr list --repo nplszfl/OmniTradeERP --state all --limit 50 --json number
 - ⚠️ README 性能数字是**目标值，非生产实测**
 - ⚠️ 「有 DDL 无写路径」的表：本轮又清 1 张（inventory_turnover），剩 4 张
   （`t_sync_log` / `t_platform_product_mapping` / `t_finance_flow` / `product`）
+- ⚠️ **第 86 道闸门（api 契约形状）已写但未接线**，且判据会误报 35 处
+  （`unwrap()` 归一化 helper 让 api 层声明与后端形状**故意不同**）→ 已移出仓库到 `~/OmniTradeERP-parked/`，
+  **等判据能识别 `unwrap`/`unwrapPage` 之后再接进 CI**（规则 99：宁可漏报不要误报）
+

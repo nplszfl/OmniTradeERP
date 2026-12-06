@@ -34,8 +34,11 @@ import java.util.List;
  * 带 tenantId/userId claim）转换成 SecurityContext 里的 Authentication，
  * 让 /api/v1/tenant/**、/api/v1/platforms/** 这类「租户自助」接口能真正鉴权。</p>
  *
- * <p>📌 注意：管理端 {@code /api/tenant/**} 走 permitAll —— 与项目其它 ERP 服务
- * 保持一致（erp-user-service 用的是 anyRequest().permitAll()，网关也不鉴权）。</p>
+ * <p>📌 注意：管理端 {@code /api/tenant/**} 现在是 <b>authenticated()</b>（2026-12-05，外部 PR #17）。
+ * 修复前它是 permitAll、兜底也是 {@code anyRequest().permitAll()} → <b>整个服务全开</b>
+ * （实测：{@code curl http://localhost:8095/api/tenant/list} 不带 token 就返回 200 + 真实租户数据）。
+ * → 现在兜底是 {@code anyRequest().authenticated()}（默认拒绝 default-deny），
+ * 只有 {@code /api/v1/auth/**}、{@code /actuator/**} 和**接口文档路径**匿名可读。</p>
  */
 @Slf4j
 @Component
