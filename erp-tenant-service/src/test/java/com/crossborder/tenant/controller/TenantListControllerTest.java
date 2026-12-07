@@ -19,7 +19,9 @@ import java.time.LocalDateTime;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -96,17 +98,70 @@ class TenantListControllerTest {
     }
 
     @Test
-    @DisplayName("管理端列表不要求登录（与其它 ERP 服务一致，网关也不鉴权）")
-    void listIsPermitAllForAdmin() throws Exception {
-        // 📌 修复前的行为是 403：SecurityConfig 写了 anyRequest().authenticated()，
-        //    却没有任何认证 provider / JWT 过滤器往 SecurityContext 放 Authentication
-        //    → 除 /api/v1/auth/** 外所有接口一律 403 **空 body**，
-        //    前端租户页面整页空白。
-        //    现在 /api/tenant/** 显式 permitAll（管理端），
-        //    /api/v1/tenant/** 保持 authenticated（租户自助）。
+    @DisplayName("管理端列表未带 token → 401（管理端租户数据不再裸奔）")
+    void adminListRequiresAuthentication() throws Exception {
+        // 📌 **2026-12-05 外部 PR #17 的修复**（本测试原来断言的是相反的行为）：
+        //    修复前 SecurityConfig 写的是 `.requestMatchers("/api/tenant/**").permitAll()`
+        //    → `GET /api/tenant/list` **不带任何 token 就返回 200 + 真实租户数据**
+        //    （实测：`curl http://localhost:8095/api/tenant/list` 直接吐租户列表），
+        //    而 POST /api/tenant（建租户）、PUT、DELETE 也同样不需要认证。
+        //    → 现在 /api/tenant/** 改为 authenticated()，未带 token 必须 401。
+        //
+        // 📌 注意：这条断言**锁住的是安全属性**，不是「某次实现的样子」——
+        //    任何人再把 /api/tenant/** 改回 permitAll，本测试立刻红。
         mockMvc.perform(get("/api/tenant/list"))
+                .andExpect(status().isUnauthorized())
+                // 📌 401 必须带 JSON 报文（不是空 body）→ 前端能提示「请先登录」
+                .andExpect(jsonPath("$.code").value(401))
+                .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    @DisplayName("管理端列表带 token → 200（登录后照常能用）")
+    void adminListWithTokenStillWorks() throws Exception {
+        // 📌 反向验证：加了认证**不等于**把功能焊死了 ——
+        //    前端 erp-web 用 erp-user-service 登录拿到的 token 必须能调管理端列表。
+        mockMvc.perform(get("/api/tenant/list").with(user("admin")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(3));
+    }
+
+    @Test
+    @DisplayName("管理端写操作未带 token → 401（建/改/删租户不再裸奔）")
+    void adminWriteEndpointsRequireAuthentication() throws Exception {
+        // 📌 **这条锁的是「写」** —— 只锁 GET 的话，将来有人把 POST 改回 permitAll
+        //    就等于「任何人都能往生产库里造租户」，而测试还是绿的。
+        // 📌 修复前实测：`POST /api/tenant` 不带 token 直接 **200 + 真的建出一条租户记录**。
+        mockMvc.perform(post("/api/tenant")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"未授权创建的租户\",\"domain\":\"unauth-probe\","
+                                + "\"plan\":\"STARTER\",\"status\":\"ACTIVE\",\"region\":\"cn\"}"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(delete("/api/tenant/00000000-0000-0000-0000-000000000000"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("默认拒绝（default-deny）：白名单之外的路径一律要认证")
+    void unmatchedPathsRequireAuthentication() throws Exception {
+        // 📌 **这条锁的是「兜底规则」** —— 外部 PR #17 报出的真缺陷不是某一条业务路径，
+        //    而是 `anyRequest().permitAll()` → **整个服务全开**，
+        //    白名单漏写一个路径就全裸奔。
+        // 📌 所以要锁的是「**没匹配到任何白名单的路径也不许放行**」这条属性本身。
+        mockMvc.perform(get("/api/tenant/does-not-exist-yet"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("接口文档保持匿名可读（外部贡献者要先看这个入口）")
+    void apiDocsRemainPublic() throws Exception {
+        // 📌 加了 default-deny 之后，文档路径必须**显式**放行 ——
+        //    否则 `/v3/api-docs` 与 `/swagger-ui/index.html` 变 401
+        //    → **本服务的接口文档对访客彻底消失**（而这正是外部贡献者要先看的入口）。
+        // 📌 注意：springdoc 没配路径 → 走默认路径。
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -115,7 +170,7 @@ class TenantListControllerTest {
         mockMvc.perform(get("/api/v1/tenant"))
                 .andExpect(status().isUnauthorized())
                 // 📌 Spring Security 默认在未认证时返回 403 **空 body**，
-                //    前端拿不到任何信息 → 显式配了 AuthenticationEntryPoint 返回 401 + JSON。
+                // 前端拿不到任何信息 → 显式配了 AuthenticationEntryPoint 返回 401 + JSON。
                 .andExpect(jsonPath("$.code").value(401))
                 .andExpect(jsonPath("$.message").exists());
     }

@@ -12,13 +12,15 @@
     = **未认证即可完成账号接管**（Critical）
     → 而且网关是 `type: LoadBalancer` + Ingress → 外部可达。
 
-📌 **本闸门查三件事**：
+📌 **本闸门查五件事**：
 
 | 断言 | 内容 |
 |---|---|
 | **C1** | 账户服务（`erp-user-service`）的 `SecurityConfig` **不许**出现 `anyRequest().permitAll()` |
 | **C2** | 敏感写操作端点（重置密码 / 删人 / 建人 / 改状态 / 分配角色 / 角色增删改 / 部门增删改）**必须**有 `@PreAuthorize` |
 | **C3** | `@PreAuthorize` 里用到的**角色编码必须真实存在于种子数据**的 `t_role.role_code` 里 |
+| **C4** | `permitAll` 白名单路径必须**真的对应一个 controller 映射**（否则登录被拦成 401，全线登不上） |
+| **C5** | **任何引了 `spring-boot-starter-security` 的服务，兜底必须是 `anyRequest().authenticated()`** —— 不许 `permitAll` 兜底（2026-12-06 加，见下方注释） |
 
 📌 **C3 是实战里救过命的**（规则 76 / 82：静态追踪「前端 → 网关 → 后端 → 表」的坑）：
     我第一版写的是 `hasRole('ADMIN')`，而**种子数据里的角色编码是 `SUPER_ADMIN`**
@@ -54,15 +56,18 @@ ACCOUNT_SERVICE = "erp-user-service"
 
 # 📌 **未加固清单**：还没引入 security starter 的服务。
 #    **只允许变短**（每加固一个服务就删一个）；变长必须先写清楚理由。
+# 📌 **2026-12-06**：`erp-tenant-service` 已从清单里移除 ——
+#    外部 PR #17 把管理端 `/api/tenant/**` 从 permitAll 改成 authenticated()，
+#    并把兜底从 `anyRequest().permitAll()` 改成 `anyRequest().authenticated()`（默认拒绝）。
+#    实测合并前 `curl http://localhost:8095/api/tenant/list` **不带 token 就返回 200 + 真实租户数据**。
 PENDING = {
-    "erp-tenant-service",   # 管理端 /api/tenant/** 目前 permitAll（租户自己的 JWT 过滤器只管 /api/v1/tenant/**）
     "erp-order-service", "erp-product-service", "erp-inventory-service",
     "erp-warehouse-service", "erp-purchase-service", "erp-supplier-service",
     "erp-customer-service", "erp-finance-service", "erp-logistics-service",
     "erp-ai-assistant-service", "erp-analytics-service",
     "erp-anomaly-detection-service", "erp-inventory-alert-service",
     "erp-inventory-prediction-service", "erp-platform-service",
-    "erp-tenant-service-mgmt", "erp-social-commerce-service",
+    "erp-social-commerce-service",
     "erp-reporting-service", "erp-product-description-service",
     "erp-product-recommendation-service", "erp-gateway",
     "erp-common", "erp-assembly",
@@ -295,6 +300,43 @@ def main() -> int:
                 f"C4: 白名单 `{wl}` **匹配不上任何 controller 映射**"
                 f"（本服务的类级映射只有 {sorted(ctrl_prefixes)}）→ "
                 f"该路径会被当成「需要认证」→ **登录/注册直接 401 → 全线没人能登录**"
+            )
+
+    # ── C5：**任何引了 security starter 的服务都不许 `anyRequest().permitAll()`** ──
+    # 📌 **为什么加这条**（2026-12-06，外部 PR #17 的合并现场）：
+    #   `erp-tenant-service` 引了 `spring-boot-starter-security`，
+    #   但为了让「租户页面整页空白」这个 bug 消失，它的管理端整组
+    #   `/api/tenant/**` 被改成了 `permitAll`，兜底也还是 `anyRequest().permitAll()`
+    #   → **整个服务全开**。实测（合并前，本机 8095）：
+    #       $ curl -s http://localhost:8095/api/tenant/list
+    #       200  [{"id":"77777777-...","name":"杭州极客智造",...}]
+    #   → **不带任何 token 就能读真实租户数据**，建/改/删租户同样裸奔。
+    #   ⚠️ 而 **C1 只查 erp-user-service** → 这条缺陷**当时完全没人管**。
+    #   📌 判据：**引了 starter 的服务 ≠ 允许 permitAll 兜底**。
+    #      「引了安全框架」和「真的用上了安全框架」是两件事 ——
+    #      框架在 classpath 上，但规则写成 permitAll → 等于没引。
+    #   📌 白名单（permitAll）**允许**存在（登录/注册/健康检查/接口文档都要匿名可读），
+    #      判的是**兜底那一条**：anyRequest() 必须是 authenticated()（默认拒绝）。
+    #      否则「白名单写漏一个路径」= 整个服务裸奔，而白名单是人工维护的 → 必然漏。
+    for svc_dir in sorted(java_files("*/src/main/java/**/config/SecurityConfig.java")):
+        svc = svc_dir[len(REPO_ROOT) + 1:].split("/src/main/")[0]
+        pom = os.path.join(REPO_ROOT, svc, "pom.xml")
+        if not os.path.exists(pom):
+            continue
+        if "spring-boot-starter-security" not in open(pom, encoding="utf-8").read():
+            continue      # 没引 starter 的服务不在本判据范围（它们连框架都没有）
+        svc_code = strip_comments(open(svc_dir, encoding="utf-8").read())
+        if re.search(r"anyRequest\s*\(\s*\)\s*\.\s*permitAll\s*\(\s*\)", svc_code):
+            findings.append(
+                f"C5: `{svc}` 引了 spring-boot-starter-security，"
+                f"但 `SecurityConfig` 的兜底是 `anyRequest().permitAll()` → "
+                f"**这个服务所有接口都不用带 token** = 白名单漏写一个路径就整个裸奔"
+            )
+        elif not re.search(r"anyRequest\s*\(\s*\)\s*\.\s*authenticated\s*\(\s*\)", svc_code):
+            findings.append(
+                f"C5: `{svc}` 引了 spring-boot-starter-security，"
+                f"但 `SecurityConfig` 里找不到 `anyRequest().authenticated()` → "
+                f"默认规则不是「拒绝」→ 未匹配到白名单的路径会**放行**"
             )
 
     # ── C3：@PreAuthorize 里的角色码必须真实存在 ────────────────────

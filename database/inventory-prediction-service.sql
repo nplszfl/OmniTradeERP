@@ -125,6 +125,21 @@ CREATE TABLE IF NOT EXISTS inventory_turnover (
     INDEX idx_start_end_dates (start_date, end_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='库存周转率表';
 
+-- 📌 **给已存在的表补唯一键**（2026-12-03 加）——
+--    `CREATE TABLE IF NOT EXISTS` **不会改已存在的表** → 已经在跑的环境里
+--    这张表**没有**唯一键 → 同一个「产品 + 统计区间」能插出**多行不同数字**
+--    → 读表的人看到同一个区间有两套周转率，**分不清哪套是真的**。
+--    写路径（InventoryTurnoverServiceImpl）按「唯一键 → 命中就更新」处理，
+--    没有唯一键就退化成「每次都插一行」→ 同一区间堆出一串历史垃圾。
+--    → 必须补上 uk_product_period (product_id, start_date, end_date)。
+SET @uk_turnover := (SELECT COUNT(*) FROM information_schema.STATISTICS
+                     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'inventory_turnover'
+                       AND INDEX_NAME = 'uk_product_period');
+SET @sql := IF(@uk_turnover = 0,
+    'ALTER TABLE inventory_turnover ADD UNIQUE KEY uk_product_period (product_id, start_date, end_date)',
+    'DO 0');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
 -- 预测任务表
 CREATE TABLE IF NOT EXISTS prediction_task (
     id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '任务ID',

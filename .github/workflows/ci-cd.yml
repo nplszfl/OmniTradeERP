@@ -294,6 +294,38 @@ jobs:
     - name: 测试与时钟无关（now() + 子日位移 × 按天分桶 → 时间炸弹测试）
       run: python3 scripts/check-test-clock-independence.py
 
+    # 📌 **「按日历锚定的测试」**（第 84 道闸门）——
+    #    🔴 **2026-11-30 23:59 CI 实测红**：master 的 `Backend Build & Test` 挂在
+    #       `AnalyticsRepositoryH2Test.dailyAggregatesMustBucketByCorrectDay`
+    #       → 「结果里没有上月那单所在的 2026-10-30」。
+    #    根因 = 一颗**按月锚定**的时间炸弹：种子「上月那单」种在「本月 1 号 - 2 天」，
+    #    而按天聚合的窗口是固定 30 天 → **今天是 29/30/31 号时它天然掉出窗口**
+    #    → **每年 29 天** CI 必红，白天自己又好了 → 极难定位。
+    #    📌 第 35 道闸门查不到它：它管「子日位移」，本缺陷是「**按月位移**」
+    #       （第 35 道的 docstring 自己写了这个盲区）。
+    #    判据 = ①「按日历锚定」+ ②「固定宽度窗口」+ ③「**没有**穷举证明」→ 才报。
+    - name: 按日历锚定的测试（跨月边界 × 固定窗口 → 时间炸弹测试）
+      run: python3 scripts/check-calendar-anchored-test.py
+
+    # 📌 **「有 DDL 无写路径」**（第 85 道闸门）——
+    #    🔴 **真实缺陷（2026-12-03 实测并已修）**：
+    #       `erp_inventory_prediction_db.inventory_turnover` 这张表**从建库起就存在**，
+    #       字段、索引全都设计好了 —— 但整个模块**没有实体、没有 Repository、没有写路径**
+    #       → **表永远是空的**。
+    #       而 `GET /api/v1/inventory-prediction/turnover` 接口**看上去完全正常**：
+    #       它实时算一个周转率返回给前端，页面也照样渲染数字
+    #       → **但那个数字只活在一次 HTTP 响应里** —— 没有历史、没有趋势、没有对比。
+    #    📌 **为什么已有闸门都没抓到**：
+    #       `check-sql-schema.py` 查的是「**代码引用的**表在不在 DDL 里」
+    #       → 这张表**没人引用** → 根本不进候选集 → 结构性盲区。
+    #    判据 = 每个 `database/<module>-service.sql` 的 `CREATE TABLE` 表，
+    #           必须能在对应模块 `src/main` 里找到写路径
+    #           （JPA `@Table`/`@TableName`、裸 SQL `INSERT/REPLACE/UPDATE`、MyBatis-Plus `BaseMapper`）。
+    #    📌 `chat_session` / `chat_message` 进**显式白名单并逐条写明理由**
+    #       （会话/消息故意存 Redis，见 `ChatSessionStore`）→ 豁免**可见**而非静默消失。
+    - name: 有 DDL 无写路径（建了表却没人往里写）
+      run: python3 scripts/check-ddl-write-path.py
+
     # 📌 **「部署通知不许谎报成功」**（第 37 道闸门）——
     #    `deploy-k8s` 没配 KUBE_CONFIG 时会**跳过全部真实部署 step**，
     #    但 job 结论仍是 `success` → 下游若把 `success()` 翻译成「部署成功」，
@@ -519,6 +551,15 @@ jobs:
     # 📌 **文档数字一致性**（规则 51）：手写的数字会静默过期 —— 没人发现
     - name: 文档数字（compose 服务数 ↔ 实际 services 数）
       run: python3 scripts/check-doc-compose-counts.py
+    # 📌 **对外宣称的「数量」不许漂**（规则 51 的门面版 · 第 82 道闸门 · 2026-11-29）
+    #    README 写着「81 automated quality gates」→ 实际已经 82 道；
+    #    「70+ 单元测试」→ 实际 1140 个 @Test。
+    #    → 这些数字**每天都可能过期**（每加一道闸门 / 一个服务 / 一批测试就变一次）
+    #    → 访客点进来发现对不上 → 「这项目文档不可信」→ 直接掉头走（漏斗流失）
+    #    📌 判据：微服务数 = 根 pom 的 service 模块数 / 闸门数 = scripts/check-*.py 数
+    #           / 测试数**不许吹大**（允许「70+」这种保守写法）
+    - name: 文档数量声明（微服务数 / 闸门数 / 测试数）
+      run: python3 scripts/check-doc-claim-counts.py
 
     # 📌 **MySQL init 执行顺序** —— 种子必须排在建表之后（规则 61）
     #    📌 **为什么需要它**：docker-entrypoint 按**目标文件名**字母序执行 initdb.d，
@@ -638,6 +679,18 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         python3 scripts/check-action-versions.py --deep --strict
+
+    # 📌 **workflow 里的「写仓库」操作必须拿到写权限**（第 83 道闸门 · 2026-11-29）
+    #    🔴 **病灶**：release.yml 用 `softprops/action-gh-release` 创建 Release，
+    #       但 job **没声明 `permissions`** → 而本仓库的仓库级设置是
+    #       `default_workflow_permissions: read` → token 只有 **read**
+    #       → ##[error]Resource not accessible by integration（HTTP 403）
+    #       → **推 tag 也发不出 Release**。
+    #       📌 这是「发不出 Release」的**第二道独立的门**（第一道是
+    #          `$GITHUB_OUTPUT` 多行写法）—— 修一道只能走到下一道。
+    #    📌 证据在 run 46139565153 的日志里（GitHub 会打印 runner 的实际 token 权限）。
+    - name: Workflow 写仓库权限（token 够不够写）
+      run: python3 scripts/check-workflow-write-permissions.py
 
     # 📌 **下面 3 个闸门必须是独立的 step，不能合进上面那个** ——
     #    合在一起的话，CI 界面上 k8s 闸门失败会挂在「Action 版本存在性」名下，

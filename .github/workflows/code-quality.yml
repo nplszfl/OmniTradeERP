@@ -78,6 +78,16 @@ jobs:
         #    实测 2026-11-10 00:16 抓到 `AnalyticsRepositoryH2Test` 这么一颗雷：
         #    它 23:54 提交、CI 也 23:54 跑 → **CI 全绿** → 绿得靠运气。
         python3 scripts/check-test-clock-independence.py
+        # 📌 **「按日历锚定的测试」**（第 84 道闸门）——
+        #    🔴 **2026-11-30 23:59 CI 实测红**：master 的 `Backend Build & Test` 挂在
+        #       `AnalyticsRepositoryH2Test` → 「结果里没有上月那单所在的 2026-10-30」。
+        #    根因 = 一颗**按月锚定**的时间炸弹：种子「上月那单」种在「本月 1 号 - 2 天」，
+        #    而按天聚合的窗口是固定 30 天 → **今天是 29/30/31 号时它天然掉出窗口**
+        #    → **每年 29 天** CI 必红，白天自己又好了 → 极难定位。
+        #    📌 第 35 道闸门查不到它：它管「子日位移」，本缺陷是「**按月位移**」
+        #       （第 35 道的 docstring 自己写了这个盲区）。
+        #    判据 = ①「按日历锚定」+ ②「固定宽度窗口」+ ③「**没有**穷举证明」→ 才报。
+        python3 scripts/check-calendar-anchored-test.py
         # 📌 **「部署通知不许谎报成功」**（第 37 道闸门）——
         #    没配 KUBE_CONFIG → 部署步骤全跳过 → job 仍是 success →
         #    通知 job 若照着 `success()` 打印「部署成功」＝**假成功**。
@@ -222,6 +232,10 @@ jobs:
         python3 scripts/check-business-error-status.py
         # 📌 **文档数字一致性**（规则 51）
         python3 scripts/check-doc-compose-counts.py
+        # 📌 **对外宣称的「数量」不许漂**（规则 51 的门面版 · 第 82 道闸门 · 2026-11-29）
+        #    README 的「81 道闸门 / 70+ 单元测试 / N 个微服务」每天都可能过期
+        #    → 访客发现对不上 → 判定「文档不可信」→ 掉头走（漏斗流失点）
+        python3 scripts/check-doc-claim-counts.py
         # 📌 **MySQL init 执行顺序** —— 种子必须排在建表之后（规则 61）
         python3 scripts/check-init-sql-exec-order.py
         # 📌 **workflow 脚本引用**（文件存在 + job 有 checkout）

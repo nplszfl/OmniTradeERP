@@ -12,6 +12,7 @@
 - [API文档](API-Documentation.md) - 接口说明
 - [枚举校验](ENUM-VALIDATION.md) - 枚举字段写库校验（脏值静默入库的修复）
 - [引用悬空巡检](DANGLING-REGISTRY-REF.md) - 代码硬编码的登记表 ID 库里不存在（悬空引用的修复）
+- [按日历锚定的测试](CALENDAR-ANCHORED-TEST.md) - 跨月边界 × 固定窗口（每年 29 天红的时间炸弹）
 - [常见问题](FAQ.md) - 常见问题解答
 
 ## 🎯 项目简介

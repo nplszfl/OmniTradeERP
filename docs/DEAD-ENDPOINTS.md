@@ -5,11 +5,11 @@
 
 ## 统计
 
-- 后端 HTTP 接口：**482** 个
+- 后端 HTTP 接口：**484** 个
 - 前端代码真正调用：**208** 处
 - 服务间引用：**2** 处
 - 网关路由：**36** 条
-- 疑似死接口：**266** 个
+- 疑似死接口：**268** 个
 
 ## 怎么读这份清单
 
@@ -198,7 +198,7 @@
 | GET | `/inventory/alert/statistics/efficiency` | 该模块有 `@Scheduled`，可能内部触发 |
 | GET | `/inventory/alert/statistics/trend` | 该模块有 `@Scheduled`，可能内部触发 |
 
-### erp-inventory-prediction-service（15 个）
+### erp-inventory-prediction-service（17 个）
 
 | 方法 | 路径 | 备注 |
 |---|---|---|
@@ -214,7 +214,9 @@
 | GET | `/api/v1/inventory-prediction/safety-stock/{productId}` | 该模块有 `@Scheduled`，可能内部触发 |
 | GET | `/api/v1/inventory-prediction/tasks` | 该模块有 `@Scheduled`，可能内部触发 |
 | GET | `/api/v1/inventory-prediction/turnover` | 该模块有 `@Scheduled`，可能内部触发 |
+| POST | `/api/v1/inventory-prediction/turnover/run` | 该模块有 `@Scheduled`，可能内部触发 |
 | GET | `/api/v1/inventory-prediction/turnover/{productId}` | 该模块有 `@Scheduled`，可能内部触发 |
+| GET | `/api/v1/inventory-prediction/turnover/{productId}/history` | 该模块有 `@Scheduled`，可能内部触发 |
 | GET | `/api/v1/inventory-prediction/urgent` | 该模块有 `@Scheduled`，可能内部触发 |
 | GET | `/api/v1/inventory-prediction/warn-low-stock` | 该模块有 `@Scheduled`，可能内部触发 |
 
