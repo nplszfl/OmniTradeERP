@@ -36,5 +36,23 @@
 
 ## 💬 交流
 
-有问题？去 [GitHub Issues](https://github.com/nplszfl/OmniTradeERP/issues) 提问
-> 📌 本仓库**没有开启 Discussions**（`has_discussions=false`）→ 旧的 `/discussions` 链接是 **404 死链**。
+有问题？去 [GitHub Discussions](https://github.com/nplszfl/OmniTradeERP/discussions) 提问（**已启用**）
+
+> 📌 本仓库**已开启 Discussions**（`has_discussions=true`）→ `/discussions` 链接**能直接打开**，
+> 有 6 个默认分类（Announcements / General / Ideas / Polls / Q&A / Show and tell）。
+> 仓库里**没有微信群** —— 建群要实名认证 + 持续有人管，而我目前想把精力全放在把功能补齐上。
+> 📌 **状态由第 87 道闸门 `check-repo-feature-claims.py` 守着**
+> （真相来源：`docs/.repo-features`，由 `scripts/sync-repo-features.py` 实拉 GitHub API 刷新）
+> → 仓库级功能开关变了而文档没跟上 → **直接报红**。
+
+## 🔐 安全问题
+
+发现漏洞？请**不要**直接开公开 issue —— 见 [docs/SECURITY.md](docs/SECURITY.md) 的报告流程。
+
+## 🛠️ 拉取代码
+
+```bash
+git clone git@github.com:YOUR_USERNAME/OmniTradeERP.git
+cd OmniTradeERP
+git remote add upstream git@github.com:nplszfl/OmniTradeERP.git
+```

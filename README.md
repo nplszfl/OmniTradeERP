@@ -29,6 +29,39 @@
 
 ---
 
+## 📸 界面长什么样
+
+> 📌 **以下截图是真实运行截图**（本机 `npm run build` + 网关 `:8080` 实跑，用 `scripts/take-screenshots.py`
+> 自动截取）—— **不是设计稿、不是 Figma 假图**。数据来自 `database/seed-data.sql` 的**种子数据**。
+
+<div align="center">
+
+| 数据看板 | 订单管理 |
+|:---:|:---:|
+| ![数据看板](docs/images/dashboard.png) | ![订单管理](docs/images/order.png) |
+
+</div>
+
+<div align="center">
+
+| 商品管理 | AI 客服助手 |
+|:---:|:---:|
+| ![商品管理](docs/images/product.png) | ![AI 客服助手](docs/images/ai-assistant.png) |
+
+</div>
+
+<div align="center">
+
+| 登录页 |
+|:---:|
+| ![登录页](docs/images/login.png) |
+
+**演示账号**：`admin` / `admin123`（种子数据，见 `database/seed-data.sql`）
+
+</div>
+
+---
+
 ## ⭐ 开门见山 - 为什么选择 OmniTrade ERP？
 
 ### 如果你也有这些困扰，这项目就是为你准备的：
@@ -54,7 +87,7 @@
 | **技术栈** | Java 21 + Vue 3 + Spring Cloud | Java 8 + Vue 2 | Python + Django |
 | **微服务架构** | ✅ 完整生态 Nacos/Sentinel/Gateway | ⚠️ 单体 | ❌ 无 |
 | **部署方式** | Docker/K8s/裸机 全部支持 | 仅Docker | 手动部署 |
-| **代码质量** | 1144个单元测试覆盖 | 少量测试 | 无测试 |
+| **代码质量** | 1157个单元测试覆盖 | 少量测试 | 无测试 |
 | **开源协议** | MIT 完全开放 | GPL限制 | AGPL限制 |
 | **维护活跃度** | 🟢 每日更新 | 🟡 半年更新 | 🔴 已停更 |
 

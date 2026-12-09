@@ -1,0 +1,16 @@
+# 仓库级功能开关（机器可读真相来源）—— 第 87 道闸门 `check-repo-feature-claims.py` 的判据依据
+#
+# 📌 **本文件由 `scripts/sync-repo-features.py` 自动生成** —— 请勿手工编辑整份文件。
+# 📌 改完仓库级功能（Discussions / Wiki / Pages / Projects / Sponsors）之后，
+#    跑一次：`python3 scripts/sync-repo-features.py --write`
+#
+# ── 格式 ───────────────────────────────────────────────────────────────
+#   <key> = <true|false>        # 一行一个，# 之后是备注
+#
+#   key 取 GitHub API 的字段名（小写）：discussions / wiki / pages / projects / sponsors
+#
+discussions = true  # GitHub Discussions 开关
+wiki = true  # 仓库级 Wiki 开关（开了但**可能一个页面都没有** → 别对外承诺里面有内容）
+pages = false # GitHub Pages 开关（关着 → 文档只放仓库 docs/ 目录）
+projects = true  # Projects 开关
+sponsors = false # Sponsors 开关

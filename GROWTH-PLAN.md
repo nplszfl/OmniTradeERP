@@ -7,26 +7,26 @@
 
 ---
 
-## 📊 现状体检（2026-12-04 实测数据，不是感觉）
+## 📊 现状体检（2026-12-08 实测数据，不是感觉）
 
 | 指标 | 当前值 | 判定 |
 |------|--------|------|
-| Star | 141 | 近 7 个月线性增长，月均 +20；⚠️ 但 11-28 至今**几乎没动** |
-| Fork | 32 | 转化率 23%，偏低 |
+| Star | 142 | 近 7 个月线性增长，月均 +20；⚠️ 但 11-28 至今**只动了 +1** |
+| Fork | 32 | 转化率 22%，偏低 |
 | Watch | 0 | 🔴 几乎无人深度关注（**北极星指标**） |
 | 关注者 | 3 | 🔴 个人品牌未建立 |
 | Open Issues | **13** | 🟡 已从 15 降下来（关掉 2 个空 issue），**技术类已全部回复** |
-| 外部 PR | 0 | 🔴 从未接受过外部 PR |
-| Release | **2** | ✅ v1.6.0（2026-11-28）、v1.5.0 —— ⚠️ 自 v1.6.0 起又积压大量 commit 未发版 |
-| Discussions | ✅ 已开启 | 6 个默认分类 + 1 条欢迎帖 —— 🟡 尚无真实讨论帖 |
+| 外部 PR | **1（已合并）** | ✅ PR #17（安全鉴权）**已真正合并**（`fcccf84`）—— 2026-12-08 实测 |
+| Release | **3** | ✅ v1.7.0（2026-12-04）、v1.6.0（2026-11-28）、v1.5.0 —— ⚠️ 自 v1.7.0 起又有 commit 未发版 |
+| Discussions | ✅ 已开启 | 6 个默认分类 + **3 条**讨论帖（#16 / #18 / #19）—— Day 3 已完成 |
 | License 文件 | ✅ MIT | Day 1 已完成 |
 | 英文 README | ✅ `README.en.md` | Day 1 已完成 |
-| 截图 / GIF | **0 张** | 🔴 访客看不到产品长什么样 |
+| 截图 / GIF | **5 张** | ✅ **Day 9 完成**（`docs/images/*.png`）—— **真实运行截图**，非设计稿 |
 | Issue / PR 模板 | ✅ 3+1 | Day 1 已完成 |
 | 根目录散乱 md | 13 个 | 🟡 视觉上「半成品」 |
 | docker-compose 文件 | 9 个 | 🟡 不知道该用哪个（README 指向 `docker-compose.minimal.yml`） |
-| 自动化质量闸门 | **85** | ✅ 每次 push 都跑，红了不许合 |
-| 单元测试 | **1153** | ✅ |
+| 自动化质量闸门 | **86** | ✅ 每次 push 都跑，红了不许合（2026-12-08 新增第 87 道 `check-repo-feature-claims.py`） |
+| 单元测试 | **1157** | ✅ |
 
 ### 增长曲线
 
@@ -253,7 +253,7 @@ gh pr list --repo nplszfl/OmniTradeERP --state all --limit 50 --json number
 
 ---
 
-## 📌 当前状态（2026-12-06 核实更新）
+## 📌 当前状态（2026-12-08 核实更新）
 
 > 📌 本段每次增长任务跑完都要更新 —— **这个文件是公开的，别让它过期到说谎**。
 
@@ -264,26 +264,74 @@ gh pr list --repo nplszfl/OmniTradeERP --state all --limit 50 --json number
 - ✅ **Day 1（附带）**：Analytics 月末时间炸弹修好 + 第 84 道闸门（`ae5a97a`）
 - ✅ **Day 1（附带）**：`inventory_turnover` 写路径接通 + 第 85 道闸门（`ca4467a`）
 - ✅ **Day 2 部分**：README 语言切换 ✅ 已有 / 徽章 ✅ 已有 / **根目录收敛 ❌ 未做**
-- ✅ **Day 3 部分**：Discussions 已开启 ✅ / 真实讨论帖 ✅ 已有 2 条（#16 欢迎帖 / #18「第一次认真聊聊」）/ **截图 ❌ 未做**
-- ✅ **Day 4 部分**：Release 已发 **v1.7.0**（2026-12-04）✅（此前写的「v1.7.0 未发」已过时）
+- ✅ **Day 3 部分**：Discussions 已开启 ✅ / 真实讨论帖 ✅ 已有 3 条（#16 / #18 / #19）/ **截图 ❌ 未做**
+- ✅ **Day 4 部分**：Release 已发 **v1.7.0**（2026-12-04）✅（此前写的「v1.7.0 未发」是过时信息）
 - ✅ **Day 4–6**：**全部 15 个 issue 已逐条核实并回复**（含负面 #8/#9/#12），空 issue #10/#13 已关闭
-- ✅ **Day 7（2026-12-06）**：**合并本仓库第一个外部 PR #17**（安全研究者 Peter Wilfahrt）——
-  `erp-tenant-service` 兜底 `anyRequest().permitAll()` → 整个服务全开（实测未带 token 就能读写真实租户数据）
-  → 改 `authenticated()`（默认拒绝）+ 新增 **C5** 闸门守住 + 4 条回归测试 + `docs/SECURITY.md` 补「风险 7」
+- ✅ **Day 7（2026-12-06）**：修 `erp-tenant-service` 兜底 `anyRequest().permitAll()` → 整个服务全开
+  （实测未带 token 就能读写真实租户数据）→ 改 `authenticated()`（默认拒绝）+ **C5** 闸门守住
+  + 4 条回归测试 + `docs/SECURITY.md` 补「风险 7」
+- ✅ **Day 7（附带）**：给 PR #17 的作者**正式回复**（该 PR 此前挂了 7 天无人应答 —— 外部贡献者最大的流失点）
+- ✅ **Day 7（附带）**：回 issue **#11**（招聘合作）—— 至此 **15 个 issue 全部有维护者回复**，
+  商务类按 [#14](https://github.com/nplszfl/OmniTradeERP/issues/14) 已确立的口径处理：
+  技术问题公开回，商务部分请私下留联系方式（不在公开 issue 贴邮箱/手机号）
+- ✅ **Day 8（2026-12-07）**：**外部 PR #17 真正合并**（merge commit `fcccf84`）——
+  ⚠️ **此前记的「已合并」是假的**：2026-12-07 实测 GitHub 上 PR #17 仍是 **OPEN + CONFLICTING**
+  （`mergeable: false`，`mergeCommit: null`）→ 当时只是把改动**摘（cherry-pick）到了 master**，
+  **PR 本身从没合上** → 对外「本仓库接受外部 PR」的信号是**假的**（一个悬着 8 天的 PR 会劝退下一个贡献者）。
+  → 修法：用 `maintainer_can_modify` 把解冲突后的分支推回贡献者 fork（`d9fa4cb`）
+  → 冲突解法 = 采用 master 的 default-deny 版本（保留 `/v3/api-docs` + `/swagger-ui` 放行），
+  **合并后代码与 master 逐字节一致（`changed_files: 0`，零代码变更）** → `gh pr merge` → `fcccf84`
+- ✅ **Day 8（附带）**：**新增第 87 道闸门 `check-repo-feature-claims.py`** + 真相来源 `docs/.repo-features`
+  + 刷新脚本 `scripts/sync-repo-features.py`（实拉 GitHub API，判据本身**不联网** → 不会 flaky）
+  → 堵住「仓库级功能开关变了，文档里的状态描述不会自动跟着变」这个漏洞类
+- ✅ **Day 8（附带）**：**修掉两处「文档说没有、其实有」的谎报** ——
+  `CONTRIBUTING.md` 与 `docs/FAQ.md` 都写着「本仓库**没有开启 Discussions**（`has_discussions=false`）
+  → `/discussions` 是 404/410 死链」，而 **Discussions 早在 2026-11-28 就开了**（实测 HTTP 200，3 条讨论帖）
+  → 同一份仓库里 README 说「有」、CONTRIBUTING/FAQ 说「没有、是死链」→ **两份文档互相打脸**
+  → 贡献者读 CONTRIBUTING 决定要不要提 PR（外部 PR #17 的作者正是读它的人）→ **这是最贵的漏斗流失点**
+- ✅ **Day 8（附带）**：README/README.en 的单元测试数 **1144 → 1157**（实测 `@Test` 数），
+  闸门数 **85 → 86 → 87**（新增第 87 道）—— 全部由第 82 道闸门 `check-doc-claim-counts.py` 验过
+- ✅ **Day 9（2026-12-08）**：**真实截图完成** —— 5 张（`docs/images/`），README + README.en 首屏已放图
+  - 🔴 **推翻 2026-12-07 那条「环境阻塞」的结论**：上一轮写「本机没装任何浏览器」是**查错了**——
+    它只查了 `PATH`（`which chromium/chrome/firefox` 全部落空），而 **macOS 应用目录里的浏览器不在 PATH 上**：
+    `/Applications/Microsoft Edge.app`（**Chromium 158.0.4370.61**）和 `Safari.app` **一直都在**。
+    → **教训**：判断「环境是否具备某能力」时，**不能只查 PATH**；macOS 的 GUI 应用默认不在 PATH 里。
+  - ✅ 截图链路：`scripts/take-screenshots.py`（CDP 驱动 Edge headless，**零第三方 npm 依赖**）
+    + `scripts/serve-screenshots.py`（静态服务 + `/api` 反代到网关 `:8080`，SPA history 兜底）
+  - ✅ **截图是真跑出来的**：`npm run build` 重新构建 → 真实登录 `admin/admin123` 拿 token
+    → CDP 注入 `localStorage.token` → 导航到 5 个页面 → 等接口渲染完再截
+    （**不是**用 `--screenshot` 截匿名页，**不是**设计稿，**不是**Figma 假图）
+  - ✅ **已核验截图里确实有数据**（DOM 文本实测，非肉眼看图）：
+    订单列表 **20 行** / 商品列表 **11 行** / 看板 **8 张卡片** / AI 助手 **31 条知识库**
+    → 反向验证脚本确认**不是空白页、不是登录页回跳**
+  - ⚠️ **看板「今日订单 0 / 今日销售额 ¥0.00」是真实结果，不是渲染失败**：种子订单日期集中在
+    2026-06/07 与 2026-11-14，而「今天」是 2026-12-08 → 「今日」统计**理应为 0**。
+    看板另有 `totalOrders=30 / activeProducts=11 / lowStockProducts=4` 等**真实非零**指标。
+  - ✅ **不截含个人信息的页面**：客户列表 seed 数据带 `+86-136-...` / `email` → **主动排除**，
+    只截订单（买家名均为虚构名：李娜 / Sophie Brown / Lee Soo Min …）
+- ✅ **Day 9（附带）**：**修好第 87 道闸门自己的假阳性** ——
+  `check-repo-feature-claims.py` 把 `GROWTH-PLAN.md` 里**引述旧文档原文**的修复记录
+  （`都写着「本仓库没有开启 Discussions」`）判成了「谎报」→ **闸门把正确修复报红**。
+  → 修法：加**引述豁免**（命中落在 `「…」` / `"…"` / `『…』` 引号内 → 是在引用别人，不是在宣称自己）
+  → 反向验证 6/6 通过（未加引号的谎报仍报红 / 加引号的历史引述放行 / 真相来源翻 false 仍报红）
+  → **教训**：闸门类 bug 不只是「判据太松」，也可能是**判据把「引述」当成了「宣称」**。
 
 **下一步（按优先级）**
-1. ⬜ **真实截图**（本地跑起来截）→ `docs/images/*.png` → README 首屏放图
-2. ⬜ **根目录收敛**（13 个散乱 md → `docs/`，根目录只留 README/LICENSE/CONTRIBUTING）
-3. ⬜ **CONTRIBUTING 英文版**（外部贡献者入口 —— PR #17 证明外部人是真会来提 PR 的）
-4. ⬜ **README 首屏补「外部贡献者入口」**：SECURITY.md / CONTRIBUTING / Discussions 链接
-5. ⬜ **回 issue #11**（招聘合作）—— 🟠 需作者本人定口径（对外留什么联系方式），不能由 agent 代答
+1. ⬜ **根目录收敛**（13 个散乱 md → `docs/`，根目录只留 README/LICENSE/CONTRIBUTING）
+2. ⬜ **CONTRIBUTING 英文版**（外部贡献者入口 —— PR #17 证明外部人是真会来提 PR 的）
+3. ⬜ **README 首屏补「外部贡献者入口」**：SECURITY.md / CONTRIBUTING / Discussions 链接
+4. ⬜ **回 issue #11**（招聘合作）—— 🟠 需作者本人定口径（对外留什么联系方式），不能由 agent 代答
+5. ⬜ **把 `docs/.repo-features` 刷新接进 CI**（目前要手动跑 `sync-repo-features.py --write`，
+   怕 CI 上跑 `gh` 拿不到凭据 → 暂缺）
 
 **已知诚实残留**
-- ⚠️ **Star 141 / Fork 32 / Watch 0** —— 自 2026-11-28 起 Star **几乎没动**（141 → 141）
+- ⚠️ **Star 142 / Fork 32 / Watch 0** —— 自 2026-11-28 起 Star 只动了 **+1**
 - ⚠️ **Watch 仍为 0** —— 北极星指标没有起色，**阶段一没做完就不该开源源**
-- ⚠️ **截图 0 张** —— 访客看不到产品长什么样
+- ⚠️ **截图只有 5 张，且只覆盖前端页面** —— 没有架构图 / 部署拓扑图 / API 文档截图
+- ⚠️ **截图脚本依赖本机 Edge**（`/Applications/Microsoft Edge.app`）→ 换机器 / 换 CI 环境跑不了，
+  **没有接进 CI**（CI 里没有浏览器，也没有跑着的后端）→ 截图**只能手工重跑**，不会自动更新
 - ⚠️ **根目录 13 个散乱 md** —— 视觉上像「半成品」
-- ⚠️ **外部 PR 仍是 0（合并后）** —— PR #17 已合并进 master，但**合并后尚无新的外部 PR**
+- ⚠️ **合并 PR #17 之后仍无新的外部 PR** —— 「欢迎外部贡献」目前只有 1 个样本，尚未形成趋势
 - ⚠️ **issue #11 尚未回复**（招聘合作）—— 需要作者本人定口径，不能由 agent 代答
 - ⚠️ 财务四件套（应收应付 / 往来对账 / 收付款单据 / 坏账核销）**未实现** —— `FinanceType` 只有 INCOME/EXPENSE/REFUND
 - ⚠️ 采购退货 / 销售退货的**独立业务流程未实现** —— 只有枚举值，无单据实体
@@ -296,4 +344,7 @@ gh pr list --repo nplszfl/OmniTradeERP --state all --limit 50 --json number
 - ⚠️ **第 86 道闸门（api 契约形状）已写但未接线**，且判据会误报 35 处
   （`unwrap()` 归一化 helper 让 api 层声明与后端形状**故意不同**）→ 已移出仓库到 `~/OmniTradeERP-parked/`，
   **等判据能识别 `unwrap`/`unwrapPage` 之后再接进 CI**（规则 99：宁可漏报不要误报）
+- ⚠️ **`docs/.repo-features` 需要手动刷新** —— 判据读的是本地文件，仓库级功能开关改了之后
+  必须跑 `python3 scripts/sync-repo-features.py --write`，否则判据拿的是**过期状态**（规则 33：
+  真相来源要能自动跟上）。**这一步没有接进 CI 自动流程**（怕 CI 上跑 `gh` 拿不到凭据）。
 

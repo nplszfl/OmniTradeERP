@@ -28,6 +28,40 @@
 
 ---
 
+## 📸 What it actually looks like
+
+> 📌 **Real screenshots from a running instance** (built with `npm run build`, served through the
+> gateway on `:8080`, captured automatically by `scripts/take-screenshots.py`) — **not design mocks**.
+> Data comes from the **seed data** in `database/seed-data.sql`.
+
+<div align="center">
+
+| Dashboard | Order management |
+|:---:|:---:|
+| ![Dashboard](docs/images/dashboard.png) | ![Order management](docs/images/order.png) |
+
+</div>
+
+<div align="center">
+
+| Product management | AI customer assistant |
+|:---:|:---:|
+| ![Product management](docs/images/product.png) | ![AI customer assistant](docs/images/ai-assistant.png) |
+
+</div>
+
+<div align="center">
+
+| Login |
+|:---:|
+| ![Login](docs/images/login.png) |
+
+**Demo account**: `admin` / `admin123` (seed data, see `database/seed-data.sql`)
+
+</div>
+
+---
+
 ## ⭐ Why OmniTrade ERP?
 
 | Your pain point | How we solve it |
@@ -51,7 +85,7 @@
 | **Stack** | Java 21 + Vue 3 + Spring Cloud | Java 8 + Vue 2 | Python + Django |
 | **Architecture** | ✅ Full microservice (Nacos/Sentinel/Gateway) | ⚠️ Monolith | ❌ None |
 | **Deployment** | Docker / K8s / bare metal | Docker only | Manual |
-| **Tests** | 1144 unit tests | A few | None |
+| **Tests** | 1157 unit tests | A few | None |
 | **License** | MIT (commercial use OK) | GPL-restricted | AGPL-restricted |
 | **Maintenance** | 🟢 Daily commits | 🟡 Every 6 months | 🔴 Dead |
 
@@ -226,7 +260,7 @@ OmniTradeERP/
 
 ## 🧪 Quality gates
 
-This repo runs **85 automated quality gates** on every push — they are the reason the
+This repo runs **86 automated quality gates** on every push — they are the reason the
 codebase stays honest:
 
 - No mock/stub code in `src/main` (tests are the only place Mockito is allowed)

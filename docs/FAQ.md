@@ -140,9 +140,15 @@ environment:
 ### Q: 如何获取帮助？
 
 **A:** 
-- 📖 查看 [Wiki文档](Home.md)
-- 🐛 提交 [Issue](https://github.com/nplszfl/OmniTradeERP/issues)
-- 📌 本仓库**没有开启 Discussions**（`has_discussions=false`）→ 旧的 `/discussions` 链接是 **410 死链**（GitHub API 返回 `Discussions are disabled for this repo`）。
+- 📖 查看 [项目文档首页](Home.md)（仓库内 `docs/` 目录，**永远可以打开**）
+- 💬 提问讨论 → [GitHub Discussions](https://github.com/nplszfl/OmniTradeERP/discussions)（**已启用**，6 个默认分类）
+- 🐛 报 Bug / 提需求 → [GitHub Issues](https://github.com/nplszfl/OmniTradeERP/issues)（有 3 个模板，GitHub 会自动带你填好关键信息）
+
+> 📌 本仓库**已开启 Discussions**（`has_discussions=true`）→ `/discussions` 链接**不是死链**（实测 HTTP 200）。
+> ⚠️ 仓库里**没有微信群** —— 建群要实名认证 + 持续有人管（拉人、答疑、清广告），
+> 而目前维护重心是把功能补齐 → 与其给一个半死的群，不如把力气花在代码上。
+> 📌 上面这条状态描述**由第 87 道闸门 `check-repo-feature-claims.py` 守着**
+> （真相来源：`docs/.repo-features`）→ 仓库级开关变了而文档没跟上 → **直接报红**。
 
 ---
 
