@@ -571,6 +571,16 @@ jobs:
     - name: 仓库级功能宣称（Discussions / Wiki / Pages 等开关状态不许漂）
       run: python3 scripts/check-repo-feature-claims.py
 
+    # 📌 **平台对接能力的对外宣称**不许漂（第 88 道闸门 · 2026-12-10）
+    #    🔴 **病灶**（实测）：README 的「支持平台」表把 eBay / Lazada / TikTok 都标成
+    #       「✅ 已完成」，而 `EbayOrderSync` / `LazadaOrderSync` / `TiktokOrderSync`
+    #       的 4 个同步方法**全是 `throw notImplemented(...)`** → 访客点进去一看就是空壳
+    #       → 「README 在吹牛」→ 整份文档不可信 → 掉头走（漏斗流失点）。
+    #    📌 **判据不联网**（规则 99）：真相来源 = 本地源码
+    #       （erp-platform-service 的 *OrderSync + erp-pricing-service 的竞品抓取）。
+    - name: 平台对接宣称（订单同步 / 竞品抓取不许吹「已完成」）
+      run: python3 scripts/check-platform-claims.py
+
     # 📌 **MySQL init 执行顺序** —— 种子必须排在建表之后（规则 61）
     #    📌 **为什么需要它**：docker-entrypoint 按**目标文件名**字母序执行 initdb.d，
     #      每个文件是独立 mysql 会话，**一条语句报错 → 该文件剩余语句全部不执行**，

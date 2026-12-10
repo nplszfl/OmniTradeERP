@@ -241,6 +241,11 @@ jobs:
         #    而 README 的 Discussions 链接实测 200 → 两份文档互相打脸 → 贡献者流失。
         #    真相来源：`docs/.repo-features`（判据不联网 → 不会 flaky）。
         python3 scripts/check-repo-feature-claims.py
+        # 📌 **平台对接能力的对外宣称**不许漂（第 88 道闸门 · 2026-12-10）
+        # 病灶：README 把 eBay / Lazada / TikTok 标成「✅ 已完成」，
+        # 而代码里全是 `throw notImplemented(...)` → 「文档在吹牛」→ 访客掉头走。
+        # 真相来源：本地源码（erp-platform-service / erp-pricing-service）→ 判据不联网。
+        python3 scripts/check-platform-claims.py
         # 📌 **MySQL init 执行顺序** —— 种子必须排在建表之后（规则 61）
         python3 scripts/check-init-sql-exec-order.py
         # 📌 **workflow 脚本引用**（文件存在 + job 有 checkout）

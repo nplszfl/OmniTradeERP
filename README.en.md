@@ -12,6 +12,13 @@
 
 **中文文档** · [📖 Full Docs](docs/Home.md) · [🚀 Quick Start](#-quick-start)
 
+> 📌 **Using this in production? Hit 👀 Watch** — [subscribe to this repo](https://github.com/nplszfl/OmniTradeERP/subscription)
+> (GitHub calls it **Watch** — the bell icon in the top right. Star means "bookmark this";
+> Watch means "I'll keep an eye on it" — releases and issue progress land in your GitHub notifications.
+> No email spam.) The development pace is **one verifiable commit per day**
+> (see [`GROWTH-PLAN.md`](GROWTH-PLAN.md)), so subscribers see this repo go from
+> "half-finished" to "production-ready" as it happens.
+
 </div>
 
 ---
@@ -66,7 +73,7 @@
 
 | Your pain point | How we solve it |
 |---|---|
-| 🏪 **Too many platforms to juggle** | Amazon, eBay, Shopee, Lazada, TikTok Shop… one backend for 10+ marketplaces |
+| 🏪 **Too many platforms to juggle** | Amazon + Shopee really wired up; competitor prices cover Amazon/eBay/Shopee/Lazada |
 | 📊 **Manual repricing every day** | 🤖 AI pricing — monitors competitors, optimizes price, targets +15% margin |
 | 📦 **Inventory forecasting by guesswork** | 📈 Trend forecasting (moving average + trend + seasonality) + smart reorder suggestions |
 | 💬 **Customer support in five languages** | 🌍 AI assistant with RAG knowledge base + LLM, 7×24 auto-replies |
@@ -249,18 +256,30 @@ OmniTradeERP/
 
 ## 🌍 Supported marketplaces
 
-| Marketplace | Status | Marketplace | Status |
-|------|------|------|------|
-| 🛍️ Amazon | ✅ Done | 🎵 TikTok Shop | ✅ Done |
-| 🛒 eBay | ✅ Done | 📦 Temu | 🔜 Planned |
-| 🛍️ Shopee | ✅ Done | 🌐 AliExpress | 🔜 Planned |
-| 🛒 Lazada | ✅ Done | 👗 SHEIN | 🔜 Planned |
+> 📌 **Two different things — don't mix them up:**
+> ① **Order sync** (pull orders from the marketplace into the ERP)
+> ② **Competitor price scraping** (crawl the marketplace search page for prices)
+
+| Marketplace | Order sync | Competitor price scraping |
+|------|------|------|
+| 🛍️ Amazon | ✅ Done (SP-API signing) | ✅ Done |
+| 🛍️ Shopee | ✅ Done (Open API signing) | ✅ Done |
+| 🛒 eBay | ⏳ **Not implemented** (throws) | ✅ Done |
+| 🛒 Lazada | ⏳ **Not implemented** (throws) | ✅ Done |
+| 🎵 TikTok Shop | ⏳ **Not implemented** (throws) | — |
+| 📦 Temu / 🌐 AliExpress / 👗 SHEIN | 🔜 Planned | — |
+
+> 📌 **Why we say "not implemented" out loud**: an unimplemented marketplace **throws
+> `PlatformApiException`** instead of returning an empty list that pretends "no orders today".
+> An empty collection and "genuinely no data" are indistinguishable downstream — operators
+> would think "eBay had no sales today" when the truth is we never connected it.
+> 📌 The contract is locked by `NotImplementedPlatformSyncTest` (revert "throw" to "return empty" → CI goes red).
 
 ---
 
 ## 🧪 Quality gates
 
-This repo runs **86 automated quality gates** on every push — they are the reason the
+This repo runs **87 automated quality gates** on every push — they are the reason the
 codebase stays honest:
 
 - No mock/stub code in `src/main` (tests are the only place Mockito is allowed)
