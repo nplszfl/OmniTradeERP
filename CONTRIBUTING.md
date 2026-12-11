@@ -1,5 +1,8 @@
 # 🤝 Contributing to OmniTrade ERP
 
+> 📌 **English version**: [CONTRIBUTING.en.md](CONTRIBUTING.en.md) —— 英文版写得**更全**
+> （含「加功能的 8 步套路」「`-am` 那个坑」「已知缺口清单」），英文读者请直接看那一份。
+
 感谢您对 OmniTrade ERP 的关注！我们欢迎所有形式的贡献。
 
 ## 🚀 如何开始

@@ -581,6 +581,18 @@ jobs:
     - name: 平台对接宣称（订单同步 / 竞品抓取不许吹「已完成」）
       run: python3 scripts/check-platform-claims.py
 
+    # 📌 **英文文档的语言一致性**（第 89 道闸门 · 2026-12-11）
+    #    🔴 **病灶**（实测）：`README.en.md` 的语言切换器写的是 `**中文文档**` ——
+    #       **加粗的纯文本，不是 markdown 链接** → 看着能点，点了什么都不会发生；
+    #       而中文 README 那边的 `[🌐 English](README.en.md)` 却是**真链接**
+    #       → **只能单向切换**（能切到英文，切不回来）。
+    #    🔴 **第二个病灶**：英文 README 把 `[📖 Full Docs](docs/Home.md)`、
+    #       `[CONTRIBUTING.md](CONTRIBUTING.md)` 这类指向中文文档的链接，
+    #       **链接文字里没有任何语言提示** → 英文读者点进去一屏中文 → 掉头走（漏斗流失点）。
+    #    📌 **判据不联网**（规则 99）：真相来源 = 仓库里的 md 文件本身。
+    - name: 英文文档语言一致性（语言切换器 + 英文文档不许静默指向中文）
+      run: python3 scripts/check-doc-lang-parity.py
+
     # 📌 **MySQL init 执行顺序** —— 种子必须排在建表之后（规则 61）
     #    📌 **为什么需要它**：docker-entrypoint 按**目标文件名**字母序执行 initdb.d，
     #      每个文件是独立 mysql 会话，**一条语句报错 → 该文件剩余语句全部不执行**，

@@ -21,7 +21,7 @@
 
 ### 质量闸门是怎么工作的
 
-本仓库每个 push 都会跑 **87 道自动化质量闸门**（`scripts/check-*.py`），
+本仓库每个 push 都会跑 **88 道自动化质量闸门**（`scripts/check-*.py`），
 每道闸门都对应一类**真实踩过的坑**，文档化了为什么存在：
 
 - [枚举校验](ENUM-VALIDATION.md) —— 脏值静默入库的修复
@@ -44,7 +44,7 @@ OmniTrade ERP 是一个**跨境电商智能 ERP 系统**，基于 Spring Cloud A
 | 🌍 **平台对接** | **订单同步**：Amazon、Shopee 已真实对接（带签名）；eBay / Lazada / TikTok **尚未实现**（调用会明确抛错，不假装成功） |
 | 💰 **竞品价格抓取** | Amazon / eBay / Shopee / Lazada **搜索页真实抓取**（OkHttp + Jsoup） |
 | 📦 **核心业务模块** | 订单 / 商品 / 库存 / 财务 / 仓库 / 供应商 / 客户 / 租户 / 采购 / 报表 |
-| 🧪 **自动化闸门** | **87 道**，每次 push 都跑，红了不许合 |
+| 🧪 **自动化闸门** | **88 道**，每次 push 都跑，红了不许合 |
 | ✅ **单元测试** | **1157** 个 `@Test` |
 
 > 📌 **为什么要把「未实现」写在首页**：一个开发者试了 5 分钟发现 eBay 同步直接抛异常，
@@ -58,7 +58,7 @@ OmniTrade ERP 是一个**跨境电商智能 ERP 系统**，基于 Spring Cloud A
 - [Releases](https://github.com/nplszfl/OmniTradeERP/releases)
 - [Issues](https://github.com/nplszfl/OmniTradeERP/issues)（报 Bug / 提需求，有模板引导）
 - [Discussions](https://github.com/nplszfl/OmniTradeERP/discussions)（提问 / 讨论）
-- [贡献指南](../CONTRIBUTING.md)
+- [贡献指南（中文）](../CONTRIBUTING.md) · [Contributing guide (English)](../CONTRIBUTING.en.md)
 
 ---
 

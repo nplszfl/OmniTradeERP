@@ -246,6 +246,10 @@ jobs:
         # 而代码里全是 `throw notImplemented(...)` → 「文档在吹牛」→ 访客掉头走。
         # 真相来源：本地源码（erp-platform-service / erp-pricing-service）→ 判据不联网。
         python3 scripts/check-platform-claims.py
+        # 📌 **英文文档的语言一致性**（第 89 道闸门 · 2026-12-11）
+        # 病灶：`README.en.md` 的语言切换器是纯文本 `**中文文档**`（假链接），
+        # 且指向中文文档的链接没有任何语言提示 → 英文读者掉头走。
+        python3 scripts/check-doc-lang-parity.py
         # 📌 **MySQL init 执行顺序** —— 种子必须排在建表之后（规则 61）
         python3 scripts/check-init-sql-exec-order.py
         # 📌 **workflow 脚本引用**（文件存在 + job 有 checkout）

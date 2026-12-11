@@ -10,13 +10,13 @@
 [![Forks](https://img.shields.io/github/forks/nplszfl/OmniTradeERP?style=flat)](https://github.com/nplszfl/OmniTradeERP/network)
 [![Last Commit](https://img.shields.io/github/last-commit/nplszfl/OmniTradeERP)](https://github.com/nplszfl/OmniTradeERP/commits/master)
 
-**中文文档** · [📖 Full Docs](docs/Home.md) · [🚀 Quick Start](#-quick-start)
+[中文文档（中文）](README.md) · [📖 Full Docs (中文)](docs/Home.md) · [🚀 Quick Start](#-quick-start)
 
 > 📌 **Using this in production? Hit 👀 Watch** — [subscribe to this repo](https://github.com/nplszfl/OmniTradeERP/subscription)
 > (GitHub calls it **Watch** — the bell icon in the top right. Star means "bookmark this";
 > Watch means "I'll keep an eye on it" — releases and issue progress land in your GitHub notifications.
 > No email spam.) The development pace is **one verifiable commit per day**
-> (see [`GROWTH-PLAN.md`](GROWTH-PLAN.md)), so subscribers see this repo go from
+> (see [`GROWTH-PLAN.md` (中文)](GROWTH-PLAN.md)), so subscribers see this repo go from
 > "half-finished" to "production-ready" as it happens.
 
 </div>
@@ -29,7 +29,7 @@
 
 ### "The most hardcore open-source ERP for cross-border sellers you'll ever see"
 
-[📖 Documentation](docs/Home.md) · [💬 Community](#-community) · [🚀 Quick Start](#-quick-start)
+[📖 Documentation (中文)](docs/Home.md) · [💬 Community](#-community) · [🚀 Quick Start](#-quick-start)
 
 </div>
 
@@ -88,7 +88,7 @@
 | | OmniTrade ERP | Typical OSS A | Typical OSS B |
 |---|---|---|---|
 | **AI services** | 🤖 9 AI services built in | ❌ None | ❌ None |
-| **Marketplaces** | 10+ and growing | 3-5 | 2-3 |
+| **Marketplaces** | 2 with real order sync (4 more scrape prices) | 3-5 | 2-3 |
 | **Stack** | Java 21 + Vue 3 + Spring Cloud | Java 8 + Vue 2 | Python + Django |
 | **Architecture** | ✅ Full microservice (Nacos/Sentinel/Gateway) | ⚠️ Monolith | ❌ None |
 | **Deployment** | Docker / K8s / bare metal | Docker only | Manual |
@@ -279,7 +279,7 @@ OmniTradeERP/
 
 ## 🧪 Quality gates
 
-This repo runs **87 automated quality gates** on every push — they are the reason the
+This repo runs **88 automated quality gates** on every push — they are the reason the
 codebase stays honest:
 
 - No mock/stub code in `src/main` (tests are the only place Mockito is allowed)
@@ -311,7 +311,8 @@ for f in scripts/check-*.py; do python3 "$f" || echo "FAILED: $f"; done
 
 ## 🤝 Contributing
 
-Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
+Contributions are welcome — see **[CONTRIBUTING.en.md](CONTRIBUTING.en.md)** (English)
+or [中文版贡献指南](CONTRIBUTING.md) (中文).
 
 ```bash
 git clone https://github.com/YOUR_USERNAME/OmniTradeERP.git

@@ -2,7 +2,7 @@
 
 <div align="center">
 
-[🌐 English](README.en.md) · [📖 详细文档](docs/Home.md) · [💬 Discussions](https://github.com/nplszfl/OmniTradeERP/discussions) · [🚀 快速开始](#-5分钟快速启动)
+[🌐 English](README.en.md) · [📖 详细文档](docs/Home.md) · [💬 Discussions](https://github.com/nplszfl/OmniTradeERP/discussions) · [🚀 快速开始](#-5分钟快速启动) · [🤝 贡献指南](CONTRIBUTING.md) · [🤝 Contributing (EN)](CONTRIBUTING.en.md)
 
 [![Java](https://img.shields.io/badge/Java-21-brightgreen.svg)](https://www.oracle.com/java/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.5-brightgreen.svg)](https://spring.io/projects/spring-boot)
@@ -89,7 +89,7 @@
 | 对比项 | OmniTrade ERP | 竞品A | 竞品B |
 |--------|---------------|-------|-------|
 | **AI能力** | 🤖 9大AI服务原生集成 | ❌ 无 | ❌ 无 |
-| **平台数量** | 10+ 且持续增加 | 3-5 | 2-3 |
+| **平台数量** | 2 家已接订单同步（另有 4 家可抓竞品价） | 3-5 | 2-3 |
 | **技术栈** | Java 21 + Vue 3 + Spring Cloud | Java 8 + Vue 2 | Python + Django |
 | **微服务架构** | ✅ 完整生态 Nacos/Sentinel/Gateway | ⚠️ 单体 | ❌ 无 |
 | **部署方式** | Docker/K8s/裸机 全部支持 | 仅Docker | 手动部署 |
