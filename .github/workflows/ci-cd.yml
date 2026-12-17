@@ -593,6 +593,35 @@ jobs:
     - name: 英文文档语言一致性（语言切换器 + 英文文档不许静默指向中文）
       run: python3 scripts/check-doc-lang-parity.py
 
+    # 📌 **Release notes 不许硬编码**（第 90 道闸门 · 2026-12-17）
+    #    🔴 **病灶**（实测）：`release.yml` 把更新内容**写死**成三行
+    #       「完善平台API对接 / 添加单元测试 / 添加CI/CD自动化」，
+    #       **v1.5.0 / v1.6.0 / v1.7.0 三个 Release 页面正文逐字相同**。
+    #       而「完善平台API对接」正是第 88 道闸门刚在 README 里拆掉的谎报
+    #       （eBay/Lazada/TikTok 的同步方法全是 `throw notImplemented`）
+    #       → 每次推 tag 都会把同一个谎报**原样再发一遍** → 前一轮的修复被静默回滚。
+    #    🔴 **第二个病灶**：就算改成 `git log`，`actions/checkout` 默认 depth=1
+    #       是浅克隆 → **拿不到上一个 tag** → notes 会**静默变成空白**（不红灯）。
+    #    📌 **判据不联网**（规则 99）：真相来源 = `release.yml` 本身。
+    - name: Release notes 诚实性（正文须由真实 commit 生成）
+      run: python3 scripts/check-release-notes-honesty.py
+
+    # 📌 **Release notes 不许硬编码**（第 90 道闸门 · 2026-12-17）
+    #    🔴 **病灶（实测）**：`release.yml` 的「Generate Release Notes」把更新内容**写死**成三行
+    #       （`- 完善平台API对接` / `- 添加单元测试` / `- 添加CI/CD自动化`），
+    #       从 v1.5.0 (2026-05-08) 起**一个字都没改过** → v1.5.0 / v1.6.0 / v1.7.0
+    #       三个 Release 页面正文**逐字相同**。
+    #    🔴 **为什么伤转化面**：Release 页面是访客判断「这项目还在维护吗」的第一现场，
+    #       而它展示的是三个版本前的内容；更糟的是「完善平台API对接」正是 Day 10
+    #       刚在 README 里拆掉的谎报（eBay/Lazada/TikTok 订单同步全是 `throw notImplemented`）
+    #       → **Release notes 在吹牛** → 比 README 谎报更伤（这是维护者亲手写给用户看的）。
+    #    🔴 **`fetch-depth` 陷阱**：浅克隆（默认 depth=1）里没有 tag 历史 →
+    #       就算改成 `git log <上一tag>..HEAD`，CI 里也**拿不到上一个 tag** →
+    #       **Release 正文静默变成空白**（不红灯、不报错）。→ 必须显式 `fetch-depth: 0`。
+    #    📌 **判据不联网**（规则 99）：只读 `.github/workflows/release.yml` 本身 → 不会 flaky。
+    - name: Release notes 诚实性（正文必须由真实 commit 生成，不许硬编码）
+      run: python3 scripts/check-release-notes-honesty.py
+
     # 📌 **MySQL init 执行顺序** —— 种子必须排在建表之后（规则 61）
     #    📌 **为什么需要它**：docker-entrypoint 按**目标文件名**字母序执行 initdb.d，
     #      每个文件是独立 mysql 会话，**一条语句报错 → 该文件剩余语句全部不执行**，

@@ -279,7 +279,7 @@ OmniTradeERP/
 
 ## 🧪 Quality gates
 
-This repo runs **88 automated quality gates** on every push — they are the reason the
+This repo runs **89 automated quality gates** on every push — they are the reason the
 codebase stays honest:
 
 - No mock/stub code in `src/main` (tests are the only place Mockito is allowed)

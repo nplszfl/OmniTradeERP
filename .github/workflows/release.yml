@@ -61,14 +61,49 @@ jobs:
       contents: write
 
     steps:
+    # 📌 **2026-12-17 修：`fetch-depth: 0` 是「用 git log 生成 notes」的前提**。
+    #
+    #    🔴 **病灶**：`actions/checkout@v4` 默认只拉 **depth=1**（仅 tag 指向的那一个 commit）。
+    #        浅克隆里**没有 tag 历史、没有父 commit** → 下面「Generate Release Notes」
+    #        里的 `git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^"` 找不到上一个 tag，
+    #        `git log <上一tag>..HEAD` 也拿不到任何提交
+    #        → **Release 的「更新内容」会静默变成空白**（不红灯、不报错，只是正文空着）。
+    #    ✅ 修法：显式 `fetch-depth: 0`（拉全量历史 + 所有 tag）。
+    #    📌 只有这个 workflow 需要全量历史；`ci-cd.yml` / `code-quality.yml` 仍用默认浅克隆
+    #       （它们只跑闸门脚本，不需要 git 历史）→ 不给它们加，省 runner 时间。
     - name: Checkout code
       uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
 
     - name: Extract version
       id: version
       run: |
         VERSION=${GITHUB_REF#refs/tags/v}
         echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+    # 📌 **2026-12-17 新增：定位「上一个 tag」**，给 Release notes 划定 commit 区间。
+    #
+    #    📌 **为什么用 `git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^"`**：
+    #    `GITHUB_REF_NAME` 就是本次推的 tag（如 `v1.7.1`）；加 `^` 表示「它的父 commit」。
+    #    `git describe --tags --abbrev=0` 会返回**该 commit 可达的最近 tag**
+    #    → 即「上一个版本」。
+    #    📌 **为什么不用 `git tag --sort=-creatordate | sed -n 2p`**（取第二个）：
+    #    那依赖「tag 列表顺序 = 版本顺序」，一旦有人补发/重打 tag 就会取错
+    #    → `git describe` 走的是**可达性**，与 tag 的创建时间无关，更稳。
+    #
+    #    📌 **`|| true` 不能省**：仓库的第一个 tag 没有「上一个」→
+    #    `git describe` 会以 128 退出 → 不加 `|| true` 会让**整个 job 失败**。
+    - name: Locate previous tag
+      id: prev_tag
+      run: |
+        PREV=$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+        echo "prev_tag=$PREV" >> $GITHUB_OUTPUT
+        if [ -n "$PREV" ]; then
+          echo "上一个 tag：$PREV"
+        else
+          echo "上一个 tag：未找到（这是仓库的第一个 tag，notes 里会说明）"
+        fi
 
     # 📌 **2026-11-29 修：多行输出必须用 heredoc 语法**。
     #
@@ -97,15 +132,29 @@ jobs:
     #    📌 **分隔符必须独占一行**，且**不能**是内容里出现过的那一行。
     - name: Generate Release Notes
       id: release_notes
+      env:
+        PREV_TAG: ${{ steps.prev_tag.outputs.prev_tag }}
       run: |
         {
           echo "release_notes<<RELEASE_EOF"
           echo "## 跨境电商ERP系统 ${{ steps.version.outputs.version }}"
           echo ""
           echo "### 更新内容"
-          echo "- 完善平台API对接"
-          echo "- 添加单元测试"
-          echo "- 添加CI/CD自动化"
+          echo ""
+          if [ -n "$PREV_TAG" ]; then
+            # 📌 **正文逐条来自真实 commit**，不是手写的三行宣传语。
+            #    `--format=%s` 只取 commit 标题（第一行），正好是本仓库
+            #    「什么坏了、为什么坏」的中文摘要（见 git log 的风格）。
+            #    📌 **为什么不用 `%b`（正文）**：commit body 里有大段
+            #    「🔴 病灶（实测）/ ✅ 修法」的分析，放进 Release 页面太长
+            #    → 标题够用，细节留在 commit 里（Release 里附 compare 链接）。
+            git log "${PREV_TAG}..HEAD" --format='- %s'
+            echo ""
+            echo "完整改动：https://github.com/${{ github.repository }}/compare/${PREV_TAG}...${{ github.ref_name }}"
+          else
+            echo "本次为仓库首个带 tag 的版本，无法按 commit 区间生成更新内容。"
+            echo "完整历史：https://github.com/${{ github.repository }}/commits/${{ github.ref_name }}"
+          fi
           echo ""
           echo "### 快速开始"
           echo '```bash'
