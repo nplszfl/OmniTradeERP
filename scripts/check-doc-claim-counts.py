@@ -49,6 +49,22 @@
 ③ 把「70+ 单元测试」改成「7000+ 单元测试」→ C 报红；
 ④ 还原 → 全绿。
 
+📌 **2026-12-18 第 4 版：范围扩展 + 两处盲区修补（实测反向验证 3/3 通过）**：
+
+| # | 注入的缺陷 | 期望 | 实测 |
+|---|---|---|---|
+| ① | 把 `CONTRIBUTING.en.md` 的闸门数改回 **88**（范围外谎报） | 报红 3 处 | ✅ 报红 |
+| ② | 在 `CONTRIBUTING.md`「**第 87 道闸门**」后面塞一句「另有 **999** 道闸门」 | 只红 999、**不**红序数 87 | ✅ 只红 999（序数被正确豁免） |
+| ③ | 把 `CONTRIBUTING.en.md` 的「**23**-microservice」改成「**999**-microservice」 | 报红 | ✅ 报红（连字符盲区已修） |
+| ④ | 还原 | 全绿 | ✅ 全绿 |
+
+📌 **教训（比修 bug 本身更值钱）**：
+    一道闸门的**扫描范围就是它的保护范围**。这道闸门的 docstring 自称管
+    「跨文档反复出现的口径」，但范围里只有两个 README ——
+    **英文贡献入口**（外部 PR 作者真正会读的那份）根本不在里面，
+    于是它在 `CONTRIBUTING.en.md` 说「88 道」时**一个字都没说**。
+    「范围外的谎报，闸门不会红」和「闸门失效」在外部看起来**完全一样**。
+
 用法：
     python3 scripts/check-doc-claim-counts.py          # 巡检（有问题 → exit 1）
     python3 scripts/check-doc-claim-counts.py --verbose # 打印明细
@@ -63,7 +79,36 @@ import sys
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # ── 用户可见文档（📌 规则 156：扫描范围 = 保护范围）────────────────────
-DOC_FILES = ["README.md", "README.en.md"]
+#
+# 🔴 **2026-12-18 实测：原来的范围漏掉了整个「贡献者入口」**（本闸门第 4 版）
+#
+#    旧范围只有 `README.md` / `README.en.md`。而**外部贡献者在决定提不提 PR 之前
+#    读的是 `CONTRIBUTING.md` / `CONTRIBUTING.en.md`**（PR #17 的作者就是读它的人），
+#    文档首页 `docs/Home.md` 也是仓库内入口。
+#
+#    **实测后果**（2026-12-18，master = 89 道闸门）：
+#      `CONTRIBUTING.en.md` 三处写着「**88** automated quality gates」
+#      （第 12 / 141 / 258 行），而仓库实际是 **89** 道 →
+#      **本闸门对这些完全失明**（`--verbose` 输出「1 处闸门数」，只数到了 README.en 那处）。
+#
+#    → 也就是说：这道闸门自称管「跨文档反复出现的口径」，但**最该被守住的那份文档
+#      （英文贡献入口）根本不在它的扫描范围里** —— 这就是规则 156 说的
+#      「扫描范围 = 保护范围」被违反时的样子：**范围外的谎报，闸门一个字都不会说**。
+#
+#    ✅ 修法：范围扩到「漏斗入口五件套」——
+#       README（中/英）+ CONTRIBUTING（中/英）+ docs/Home.md
+#
+#    📌 **为什么不扩到 `docs/*.md` 全部**（规则 99：宁可漏报不要误报）：
+#       实测 `docs/` 下大量文档写的是「**第 N 道闸门**」（序数 = 某道闸门的编号，
+#       不是数量声明）与「前 80 道闸门全绿」（历史快照）→ 泛扫 = 必假红。
+#       入口五件套是**访客/贡献者真正会先读到的**，其余文档留给人工。
+DOC_FILES = [
+    "README.md",
+    "README.en.md",
+    "CONTRIBUTING.md",
+    "CONTRIBUTING.en.md",
+    "docs/Home.md",
+]
 
 # 📌 **只在「句子里」找数字**，不看表格里孤零零的数字 —— 表格的列名不固定，
 #    泛扫必假红（规则 99）。所以判据必须**贴着关键词**。
@@ -82,7 +127,15 @@ DOC_FILES = ["README.md", "README.en.md"]
 #        `(?:\+|个)?` 前面吃掉了 `+` 之后，后面的 GAP 把 `+` 当成量词 → **整条正则失配**
 #        → 闸门对**「单元测试数量」这一条完全失明**（反向验证时才发现）
 #    ✅ 正确写法 = `[\s*_`]*` —— `*` 在字符类里就是**字面量星号**。
-GAP = r"[\s*_`]*"
+#
+# 🔴 **2026-12-18 第 5 处修补：GAP 必须收连字符 `-`（范围扩展时实测踩到）**
+#
+#    `CONTRIBUTING.en.md` 第 11 行写的是「a **23-microservice** Spring Cloud Alibaba backend」——
+#    数字和关键词之间是**连字符**（英文复合形容词的标准写法，英文文档里极常见）。
+#    旧 GAP 不含 `-` → 正则失配 → **闸门对这一条完全失明**：
+#    就算把 23 改成 999，它也不会红。范围一扩到英文贡献入口，这条盲区就暴露了。
+#    → 加进字符类（同样必须是**字符类**，写成 `\s*-*` 会变成量词）。
+GAP = r"[\s*_`\-]*"
 # 📌 **修饰词**：数字和关键词之间还可能夹着「automated」这类词
 #    （「81 automated quality gates」）→ 必须认，否则对**最该守的一条**完全失明。
 QUAL_GATE = r"(?:automated?|auto)?\s*"
@@ -210,6 +263,35 @@ def is_snapshot(text: str, pos: int, ctx: str) -> bool:
     return bool(VERSION_HEADING_RE.match(heading))
 
 
+def is_ordinal(text: str, pos: int) -> bool:
+    """这一处是不是**序数引用**（「第 N 道闸门」= 某道闸门的编号，不是数量声明）？
+
+    📌 **为什么必须有这个豁免**（2026-12-18 实测，随范围扩展一起踩到）：
+        `CONTRIBUTING.md` / `docs/FAQ.md` 里有
+        「状态由**第 87 道闸门** `check-repo-feature-claims.py` 守着」这种写法 ——
+        这里的 87 是**那道闸门自己的编号**（编号永不复用，与文件数不恒等：
+        第 86 道已移出仓库 → 文件数 89 ≠ 最大编号 90），
+        **不是**「仓库里有 87 道闸门」的宣称。
+        → 若不豁免，范围一扩到 CONTRIBUTING 就会**立刻假红**，
+          而假红 = 逼下一个人去「放松闸门」（规则 99）。
+
+    📌 **判据必须看数字前面的上下文，不能看整行**：
+        整行里可能同时出现「第 87 道闸门」和「89 道闸门」两种东西
+        → 按整行豁免会把**真的数量声明**一起放过（假绿）。
+        所以只看命中位置**往前**的一小段。
+
+    📌 **只看前面**：序数标记（「第」/「gate」/「#」）一定在数字**左边**
+        （中文「第 87 道」；英文「gate #87」「gate 87」）。
+    """
+    back = text[max(0, pos - 16):pos]
+    # 去掉数字与标记之间可能夹的 markdown / 空白 / 表格符
+    tail = back.rstrip(" \t*_`>#-—·:：()（）")
+    if tail.endswith("第"):
+        return True
+    low = tail.lower()
+    return low.endswith("gate") or low.endswith("gates") or low.endswith("gate #") or low.endswith("#")
+
+
 def main() -> int:
     verbose = "--verbose" in sys.argv
 
@@ -231,7 +313,7 @@ def main() -> int:
             claimed = int(m.group(1))
             line = line_of(text, m.start())
             ctx = context_of(text, m.start())
-            if is_snapshot(text, m.start(), ctx):
+            if is_snapshot(text, m.start(), ctx) or is_ordinal(text, m.start()):
                 continue
             checked["A"] += 1
             if claimed != services:
@@ -247,7 +329,7 @@ def main() -> int:
             claimed = int(m.group(1))
             line = line_of(text, m.start())
             ctx = context_of(text, m.start())
-            if is_snapshot(text, m.start(), ctx):
+            if is_snapshot(text, m.start(), ctx) or is_ordinal(text, m.start()):
                 continue
             checked["B"] += 1
             if claimed != gates:
@@ -263,7 +345,7 @@ def main() -> int:
             claimed = int(m.group(1))
             line = line_of(text, m.start())
             ctx = context_of(text, m.start())
-            if is_snapshot(text, m.start(), ctx):
+            if is_snapshot(text, m.start(), ctx) or is_ordinal(text, m.start()):
                 continue
             checked["C"] += 1
             if claimed > tests:
