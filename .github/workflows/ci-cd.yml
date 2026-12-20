@@ -612,6 +612,21 @@ jobs:
     - name: Release notes 诚实性（正文必须由真实 commit 生成，不许硬编码）
       run: python3 scripts/check-release-notes-honesty.py
 
+    # 📌 **GitHub 托管页面上的数字不许漂**（第 92 道闸门 · 2026-12-20）
+    #    🔴 **病灶（实测）**：欢迎帖 Discussions #16（英文访客第一站）写着
+    #       「26 microservices」「81 checks」，而仓库实际是 23 个 service 模块 / 91 道闸门
+    #       → **静默漂了 3 周，90 道闸门一个字都没说**。
+    #    🔴 **为什么所有闸门都拦不住**：现有闸门的扫描范围**全部是仓库内的文件**，
+    #       而 Discussions / Release 页 / 仓库 About 是 **GitHub 托管**的 →
+    #       天然在所有闸门之外（和第 82 道闸门当初「英文贡献入口不在范围里」是同一个失败模式：
+    #       **范围外的谎报，闸门不会红**，而这在外部看起来和闸门失效一模一样）。
+    #    📌 **判据不联网**（规则 99）：真相来源 = `docs/.hosted-surface-claims`（人工刷新快照）
+    #       → 闸门只校验快照里的数字与仓库事实一致，不去拉 GitHub API → 不会 flaky。
+    #    ⚠️ **能力边界（写在这里而非假装没有）**：快照是人工维护的 →
+    #       它守得住「已登记的托管页面不许漂」，**守不住「压根没登记的托管页面」**。
+    - name: 托管页面口径（Discussions / Release 页上的数字不许漂）
+      run: python3 scripts/check-hosted-surface-claims.py
+
     # 📌 **MySQL init 执行顺序** —— 种子必须排在建表之后（规则 61）
     #    📌 **为什么需要它**：docker-entrypoint 按**目标文件名**字母序执行 initdb.d，
     #      每个文件是独立 mysql 会话，**一条语句报错 → 该文件剩余语句全部不执行**，

@@ -92,7 +92,7 @@
 | **Stack** | Java 21 + Vue 3 + Spring Cloud | Java 8 + Vue 2 | Python + Django |
 | **Architecture** | ✅ Full microservice (Nacos/Sentinel/Gateway) | ⚠️ Monolith | ❌ None |
 | **Deployment** | Docker / K8s / bare metal | Docker only | Manual |
-| **Tests** | 1157 unit tests | A few | None |
+| **Tests** | 1189 unit tests | A few | None |
 | **License** | MIT (commercial use OK) | GPL-restricted | AGPL-restricted |
 | **Maintenance** | 🟢 Daily commits | 🟡 Every 6 months | 🔴 Dead |
 
@@ -279,7 +279,7 @@ OmniTradeERP/
 
 ## 🧪 Quality gates
 
-This repo runs **90 automated quality gates** on every push — they are the reason the
+This repo runs **91 automated quality gates** on every push — they are the reason the
 codebase stays honest:
 
 - No mock/stub code in `src/main` (tests are the only place Mockito is allowed)

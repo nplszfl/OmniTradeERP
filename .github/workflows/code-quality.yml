@@ -265,6 +265,13 @@ jobs:
         # 另：浅克隆（depth=1）拿不到上一个 tag → `git log` 静默输出空 → 必须 `fetch-depth: 0`。
         # 真相来源：`release.yml` 本身（判据不联网 → 不会 flaky）。
         python3 scripts/check-release-notes-honesty.py
+        # 📌 **GitHub 托管页面上的数字不许漂**（第 92 道闸门 · 2026-12-20）
+        # 病灶：Discussions #16（英文访客第一站）写「26 microservices」「81 checks」，
+        # 实际 23 / 91 → 静默漂 3 周，因为**所有闸门都只扫仓库内的文件**，
+        # GitHub 托管页面天然在闸门外。
+        # 真相来源：`docs/.hosted-surface-claims`（人工刷新快照，判据不联网 → 不会 flaky）。
+        # ⚠️ 能力边界：守得住「已登记的托管页面」，守不住「没登记的托管页面」。
+        python3 scripts/check-hosted-surface-claims.py
         # 📌 **MySQL init 执行顺序** —— 种子必须排在建表之后（规则 61）
         python3 scripts/check-init-sql-exec-order.py
         # 📌 **workflow 脚本引用**（文件存在 + job 有 checkout）
