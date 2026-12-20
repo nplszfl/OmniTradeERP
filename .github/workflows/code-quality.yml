@@ -168,6 +168,14 @@ jobs:
         #    → ① 不许 permitAll ② 敏感写操作必须 @PreAuthorize
         #    ③ @PreAuthorize 里的角色码必须**存在于种子数据**（否则管理员被锁在门外）
         python3 scripts/check-account-authz.py
+        # 📌 **网关鉴权**（第 91 道闸门 · 2026-12-20 · 唯一入口不许敞开）
+        #    全仓 23 个服务只有 2 个引了 spring-boot-starter-security，其余 **21 个连认证框架都没有**，
+        #    而网关**没有任何全局鉴权 filter** → 订单/财务/客户/供应商/库存**匿名可读写**。
+        #    → ① 网关必须有 GlobalFilter 且**真的验签**（建了 filter ≠ 挡住了人）
+        #    → ② jwt.secret 不许带默认值 ③ 白名单不许含业务路径
+        #    → ④ 登录/注册/刷新端点**必须**在白名单里（否则没人能登录 = 全线不可用）
+        #    📌 上面那道 account-authz 只查「引了 starter 的服务」，这 21 个不在它的判据范围内。
+        python3 scripts/check-gateway-authz.py
         # 📌 **硬编码凭证**（规则 140）
         #    JWT 签名密钥 / 第三方平台密钥写在仓库里 → 拿到仓库的人就能冒充身份
         #    （实测已用仓库里的 jwt.secret 伪造出管理员 token 并被真实 JwtUtil 校验通过）

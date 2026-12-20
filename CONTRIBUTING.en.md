@@ -9,7 +9,7 @@ This page is written to be **honest about what this repo is and isn't**, so you 
 waste a weekend on something that isn't there. The short version:
 
 - ✅ **Solid**: a 23-microservice Spring Cloud Alibaba backend, 1157 unit tests,
-  89 automated quality gates that run on every push, a Vue 3 frontend, and SQL DDL
+  90 automated quality gates that run on every push, a Vue 3 frontend, and SQL DDL
   for 21 database schemas.
 - ⚠️ **Not yet**: receivables/payables & bad-debt write-off, standalone purchase/sales
   **return workflows**, POS/barcode scanning, and marketplace order sync for
@@ -138,7 +138,7 @@ grep -rn "mock-\|TODO M?\|FIXME" --include="*.java" */src/main | head
 
 ## 🧪 The quality gates
 
-This repo runs **89 automated quality gates** on every push. Each one exists because a
+This repo runs **90 automated quality gates** on every push. Each one exists because a
 real bug of that shape already happened here — the docstring of each script explains
 which one.
 
@@ -255,7 +255,7 @@ updated daily — you can watch what gets built next.
 | `erp-common/`, `erp-platform-api/`, `erp-llm-common/`, `erp-assembly/` | Shared code (not services) |
 | `database/` | Per-service DDL + seed SQL, one script per database |
 | `docs/` | Documentation — start at [完整文档（中文）](docs/Home.md), architecture in [架构设计（中文）](docs/Architecture.md) |
-| `scripts/check-*.py` | The 89 quality gates |
+| `scripts/check-*.py` | The 90 quality gates |
 | `k8s/`, `docker/`, `docker-compose*.yml` | Deployment manifests |
 
 The per-service port table lives in `docs/Architecture.md`.

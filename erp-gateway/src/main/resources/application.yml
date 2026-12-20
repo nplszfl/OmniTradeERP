@@ -367,6 +367,36 @@ management:
       exposure:
         include: '*'
 
+# ============ JWT 校验密钥 ============
+# 📌 **必须由环境变量注入，故意不写默认值**（与 erp-user-service / erp-tenant-service 同源）：
+#    写默认值 = 生产环境悄悄用默认值 = 任何拿到仓库的人都能伪造 token。
+#    缺变量就让它**启动失败**，比「带着已知密钥上线」安全得多。
+#    📌 部署侧注入见 k8s/gateway.yaml（secretKeyRef: erp-jwt-secret / jwt-secret）
+#    📌 第 64 道闸门 check-jwt-secret-runtime.py 守着这条线。
+jwt:
+  secret: ${JWT_SECRET}
+
+# ============ 网关全局鉴权 ============
+# 🔴 修复前网关**没有任何鉴权 filter** → 21 个没引 security starter 的服务
+#    （订单/财务/客户/供应商/库存…）**匿名可读写**。
+erp:
+  gateway:
+    security:
+      enabled: true
+      # 📌 判据：路径是**网关收到的原始路径**（带 /api 前缀），不是后端 controller 路径。
+      # 📌 白名单**只允许收窄**：新增业务路径默认必须认证。
+      public-paths:
+        - /api/auth/login
+        - /api/auth/register
+        - /api/auth/refresh
+        - /api/v1/auth/login
+        - /api/v1/auth/register
+        - /actuator/**
+        - /v3/api-docs/**
+        - /swagger-ui/**
+        - /swagger-ui.html
+        - /doc.html
+
 logging:
   level:
     org.springframework.cloud.gateway: INFO

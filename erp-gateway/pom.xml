@@ -52,6 +52,24 @@
             <artifactId>erp-common</artifactId>
         </dependency>
 
+        <!-- JWT 校验（网关只验签，不签发）
+             📌 版本由根 pom 的 dependencyManagement 锁定（${jwt.version}），这里不写版本号 -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+
         <!-- Actuator -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

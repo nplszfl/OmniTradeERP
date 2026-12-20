@@ -28,6 +28,15 @@ spec:
           value: "8848"
         - name: SENTINEL_DASHBOARD
           value: "sentinel-service:8858"
+        # 📌 **JWT 签名密钥从 Secret 注入**（2026-12-20 补）：
+        #    网关现在做全局 JWT 鉴权 → 必须能读到与后端服务**同一个**密钥。
+        #    📌 清单里**不定义 Secret 的值**（第 64 道闸门 check-jwt-secret-runtime.py 禁止），
+        #      由 k8s/deploy.sh 现场 `kubectl create secret generic erp-jwt-secret` 生成。
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: erp-jwt-secret
+              key: jwt-secret
         - name: TZ
           value: "Asia/Shanghai"
         - name: JAVA_OPTS
