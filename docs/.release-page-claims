@@ -1,0 +1,52 @@
+# GitHub **Release 页面**上对外宣称的数字 —— 第 93 道闸门 `check-release-page-claims.py` 的真相来源
+#
+# 📌 **为什么单独一份文件，而不是并进 `docs/.hosted-surface-claims`（第 92 道）**
+#
+#    第 92 道闸门的判据是「托管页面声明的数字 == **master 现状**」。
+#    对 Discussions 欢迎帖 / 仓库 About 来说这是对的（它们宣称的是「现在」）。
+#    但 **Release 页面描述的是一个历史 tag** —— v1.5.0 的正文**应该**说 v1.5.0 的事实，
+#    不该跟着 master 变。若把它登记进第 92 道，那 master 每加一个服务，
+#    所有历史 Release 页都会被判成「漂了」→ **闸门变成噪音，然后被删掉**。
+#    → 所以这里的每个数字都**按该 tag 实测**，判据是「声明值 == **该 tag 的事实**」。
+#
+# 📌 **本文件是人工维护的快照**（要 `gh release view <tag> --json body` 才能刷新），
+#    不会自动跟上托管页面的变化 —— 与第 92 道同一个已知能力边界，写在文件里而不是假装能自动发现。
+#
+# ── 格式 ───────────────────────────────────────────────────────────────
+#   <surface> | <metric> = <number>      # 备注
+#
+#   surface = releases/<tag>
+#   metric  = microservices | gates | endpoints | test_files | test_methods
+#
+# ── 登记项（每个数字都在该 tag 上实算过，见「核实记录」）─────────────────
+
+# v1.5.0（2026-05-08 发布）
+releases/v1.5.0 | microservices = 13   # 根 pom 里 erp-gateway + *-service 的模块数（该 tag 实测）
+releases/v1.5.0 | gates = 0            # 该 tag 的 scripts/ 下 check-*.py 个数（闸门体系尚未引入）
+releases/v1.5.0 | endpoints = 267      # 该 tag 的 @Get/@Post/@Put/@DeleteMapping 数
+releases/v1.5.0 | test_files = 21      # 含 @Test 的测试文件数
+releases/v1.5.0 | test_methods = 187   # @Test 方法数
+
+# v1.6.0（2026-11-28 发布）
+releases/v1.6.0 | microservices = 23   # 该 tag 实测（正文原写 28 → 2026-12-21 改正）
+releases/v1.6.0 | gates = 81           # 该 tag 实测（正文原写 81 ✅ 当时正确）
+releases/v1.6.0 | endpoints = 512      # 该 tag 实测（正文原写 482 → 2026-12-21 改正）
+releases/v1.6.0 | test_files = 126     # 该 tag 实测（正文原写 126 ✅ 当时正确）
+releases/v1.6.0 | test_methods = 1140  # 该 tag 实测（正文未声明，登记备查）
+
+# ── 核实记录（2026-12-21 实算，命令可复现）──────────────────────────────
+#   git show <tag>:pom.xml | grep -c '<module>'
+#   git ls-tree -r --name-only <tag> -- scripts/ | grep -cE 'scripts/check-.*\.py$'
+#   git grep -h -E '@(Get|Post|Put|Delete)Mapping' <tag> -- '*/src/main/*' | wc -l
+#   git grep -l '@Test' <tag> -- '*/src/test/*' | wc -l
+#   git grep -c '@Test' <tag> -- '*/src/test/*' | awk -F: '{s+=$3} END {print s}'
+#
+# 📌 **未登记数字的页面**（诚实标注）：
+#   v1.7.0 / v1.7.1 的正文里**没有声明任何数量口径**（写的是真实 commit 列表），
+#   → 没有可登记的数字，断言 A 对它们无事可做。
+#   但**它们的正文镜像已在 `docs/release-page-mirrors/` 里** → 断言 B（撤回短语）
+#   **扫镜像目录里的全部文件**，所以它们同样受保护。
+#
+#   📌 **这条设计是补出来的**：断言 B 的第一版只扫「快照里登记了数字的 tag」→
+#     v1.7.0 / v1.7.1 镜像虽然落盘了却**完全逃过 B**（2026-12-21 自查发现）。
+#     → 改成扫目录全部 `.md`：**镜像存在 = 纳入保护**。

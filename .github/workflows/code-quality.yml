@@ -34,6 +34,13 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
+      with:
+        # 📌 **必须 `fetch-depth: 0`**（第 93 道闸门 · 2026-12-21）：
+        #    `check-release-page-claims.py` 要 `git show <tag>:pom.xml` / `git ls-tree <tag>`，
+        #    浅克隆（默认 `fetch-depth: 1`）**没有 tag 历史** → 断言 C 报红。
+        #    📌 本 job 里第 90 道闸门也依赖 tag 历史（`git log <prev_tag>..HEAD`），
+        #    同一个 `fetch-depth: 0` 一起解决。
+        fetch-depth: 0
 
     - name: Set up Python
       uses: actions/setup-python@v5
@@ -272,6 +279,15 @@ jobs:
         # 真相来源：`docs/.hosted-surface-claims`（人工刷新快照，判据不联网 → 不会 flaky）。
         # ⚠️ 能力边界：守得住「已登记的托管页面」，守不住「没登记的托管页面」。
         python3 scripts/check-hosted-surface-claims.py
+        # 📌 **已发布的 Release 页面不许漂，也不许留着已撤回的谎报**（第 93 道闸门 · 2026-12-21）
+        # 病灶：v1.5.0 页面写「库存预测服务 - Prophet/ARIMA」，而仓库自己已在
+        # `InventoryPredictionServiceImpl` 里写明那是**谎报事实**（实际是移动平均+季节性因子）；
+        # v1.6.0 页面写「微服务 28 / 接口 482」，该 tag 实算是 23 / 512。
+        # 第 90 道只管 `release.yml` 源头，第 92 道按 master 判（对历史 Release 页是错的）。
+        # 📌 判据：数字**按该 tag 实算** + 撤回短语扫正文镜像（不联网）。
+        # ⚠️ **本 job 必须 `fetch-depth: 0`** —— 判据要 `git show <tag>:` / `git ls-tree <tag>`，
+        #    浅克隆里没有 tag 历史 → 断言 C 会报红。
+        python3 scripts/check-release-page-claims.py
         # 📌 **MySQL init 执行顺序** —— 种子必须排在建表之后（规则 61）
         python3 scripts/check-init-sql-exec-order.py
         # 📌 **workflow 脚本引用**（文件存在 + job 有 checkout）

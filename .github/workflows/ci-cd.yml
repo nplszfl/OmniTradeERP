@@ -143,6 +143,15 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
+      with:
+        # 📌 **必须 `fetch-depth: 0`**（第 93 道闸门 · 2026-12-21）：
+        #    `check-release-page-claims.py` 的判据要 `git show <tag>:pom.xml` /
+        #    `git ls-tree <tag>` / `git grep <tag>` —— 默认的浅克隆（`fetch-depth: 1`）
+        #    **没有 tag 历史** → `tag_exists()` 假 → 断言 C 直接报红。
+        #    📌 这与 `release.yml` 的 `git log <prev>..HEAD` 是**同一个坑**：
+        #    浅克隆下 git 历史类判据会**静默拿不到数据**（那里是静默输出空正文，
+        #    这里是断言 C 报红 —— 至少不会假装绿）。
+        fetch-depth: 0
 
     - name: Set up Python
       uses: actions/setup-python@v5
@@ -626,6 +635,25 @@ jobs:
     #       它守得住「已登记的托管页面不许漂」，**守不住「压根没登记的托管页面」**。
     - name: 托管页面口径（Discussions / Release 页上的数字不许漂）
       run: python3 scripts/check-hosted-surface-claims.py
+
+    # 📌 **已发布的 Release 页面不许漂，也不许留着已撤回的谎报**（第 93 道闸门 · 2026-12-21）
+    #    🔴 **病灶（实测）**：v1.5.0 的 Release 页面写着「库存预测服务 - Prophet/ARIMA」，
+    #       而仓库自己早就在 `InventoryPredictionServiceImpl` 里写明
+    #       「不许写「Prophet + ARIMA」—— 那是**谎报事实**」（实际是移动平均 + 季节性因子，
+    #       **没有任何 ML 模型**）；v1.6.0 页面写「微服务 28 / 接口 482」，
+    #       而该 tag 实算是 **23 / 512**。
+    #    🔴 **为什么第 90 / 92 道都拦不住**：
+    #       第 90 道只看 `release.yml`（发版**源头**），不管**已发布**的页面；
+    #       第 92 道按 **master 现状**判 —— 对 Release 页面这是**错的**，
+    #       v1.5.0 的正文**应该**描述 v1.5.0，按 master 判的话 master 每加一个服务，
+    #       **所有历史 Release 页都会红** → 闸门变噪音 → 被删掉。
+    #    📌 **判据**：数字**按该 tag 实算**（`git show <tag>:pom.xml` 等）+ 撤回短语扫正文镜像。
+    #    ⚠️ **判据不联网**（规则 99）→ 真相来源是仓库内快照 + 镜像，人工刷新。
+    #    ⚠️ **必须 `fetch-depth: 0`**：判据要 `git show <tag>:` / `git ls-tree <tag>`，
+    #       浅克隆（默认 `fetch-depth: 1`）里**没有 tag 历史** → `tag_exists` 假 →
+    #       闸门会**报红**（不是静默绿，见断言 C）。
+    - name: 已发布 Release 页面口径（数字按该 tag 实算 + 不许留已撤回的谎报）
+      run: python3 scripts/check-release-page-claims.py
 
     # 📌 **MySQL init 执行顺序** —— 种子必须排在建表之后（规则 61）
     #    📌 **为什么需要它**：docker-entrypoint 按**目标文件名**字母序执行 initdb.d，
