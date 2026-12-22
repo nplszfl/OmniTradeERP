@@ -577,7 +577,13 @@ jobs:
     #       → 同一份仓库里两份文档互相打脸 → 贡献者读到 CONTRIBUTING 会以为 Discussions 是死链。
     #    📌 **判据不联网**（规则 99）：真相来源是 `docs/.repo-features`，
     #       由 `scripts/sync-repo-features.py` 实拉 GitHub API 刷新 → 本地/CI 行为一致、不会 flaky。
-    - name: 仓库级功能宣称（Discussions / Wiki / Pages 等开关状态不许漂）
+    #    📌 **2026-12-22 扩到 homepage（侧边栏 Website）**：判据 D/E/F/G —— 真相来源
+    #       `docs/.repo-homepage`，host 必须在 `docs/.allowed-domains` 内、路径不得命中
+    #       `docs/.disabled-endpoints`、指向本仓库的 blob/tree 要 `git cat-file -e` 成功。
+    #       病灶：Day 16 实测 `homepage=null`（侧边栏 Website 空着）+ `has_wiki=true` 却零页面
+    #       （点进去是空的 → 「半成品」印象）→ 同日已修，但**修好 ≠ 守得住**，故纳入闸门。
+    #       刷新动作：改完 GitHub 上的 homepage 要跑 `--sync-homepage`（显式联网，判据不联网）。
+    - name: 仓库级功能宣称（Discussions / Wiki / Pages 等开关状态 + 侧边栏 Website 不许漂）
       run: python3 scripts/check-repo-feature-claims.py
 
     # 📌 **平台对接能力的对外宣称**不许漂（第 88 道闸门 · 2026-12-10）
