@@ -53,21 +53,70 @@
    ② 把 `docs/.repo-features` 里的 `discussions` 改成 `false` → B/C 报红；
    ③ 还原 → 必须 exit 0。
 
+📌 **2026-12-22 扩展：把 `homepage`（侧边栏 Website）纳入判据**。
+
+   🔴 **为什么扩**（当天实测）：本闸门原本只守 `Discussions` 一个开关
+   （`FEATURE_ALIASES = ["Discussions"]`），于是仓库级设置里**另外三样东西**全部落在
+   所有闸门之外：
+
+   | 仓库级设置 | 2026-12-21 实测状态 | 后果 |
+   |---|---|---|
+   | `homepage`（侧边栏 Website） | `null` | 访客**点进 README 之前**就能看到的位置空着 |
+   | `has_wiki` | `true` 但 `git ls-remote …wiki.git` → **Repository not found**（零页面） | 侧边栏挂着 Wiki，点进去是空的 → 「半成品」印象 |
+
+   → 2026-12-22 已修：`has_wiki=false`（空 Wiki 关掉）、`homepage` 指向 `docs/Home.md`。
+   → **但「修好」不等于「守得住」** —— 下一个人把 homepage 改成一个不存在的域名
+     （**这正是 issue #15「老哥，你的连接打不开了」的成因**：README 曾挂 `erp.demo.com`），
+     本闸门原本**一个字都不会说**。
+
+   ✅ **新增判据（D / E / F / G，全部不联网）**：
+
+| 断言 | 内容 |
+|---|---|
+| **D** | 真相来源 `docs/.repo-homepage` 必须存在且非空 → 否则**报红**（判据瞎了，规则 79：不能静默绿） |
+| **E** | 必须是 `http(s)://`，且 **host 必须在 `docs/.allowed-domains` 白名单内** → 否则报红（挡住保留/占位/非自有域名） |
+| **F** | 路径**不得命中** `docs/.disabled-endpoints` 黑名单片段（如 `/blob/main` —— 本仓库默认分支是 master） |
+| **G** | 若指向**本仓库**的 `blob`/`tree` 链接 → `git cat-file -e <ref>:<path>` 必须成功（本地可判，**不联网**） |
+
+   📌 **判据为什么不联网**（规则 99）：`curl` 打首页会 flaky → 红绿随机 → 逼人放松闸门。
+   → 联网那一步单独放在 `--sync-homepage`（显式触发），判据只读本地文件。
+
+   📌 **已知能力边界（如实写）**：
+   - `docs/.repo-homepage` 是**快照**，不会自动跟上 GitHub 上的改动 → 改完 homepage 必须跑
+     `python3 scripts/check-repo-feature-claims.py --sync-homepage`（与 `.repo-features` 同性质）。
+   - 判据 G 只对**本仓库**（`nplszfl/OmniTradeERP`）的链接做 git 存在性校验；
+     指向别的仓库/站点的 homepage 只过 E/F（host 白名单 + 路径黑名单）。
+
+📌 **反向验证（新增部分）**：
+   ④ 把 homepage 改成 `https://erp.demo.com/`（非白名单域名）→ E 报红；
+   ⑤ 把 homepage 改成 `.../blob/main/docs/Home.md`（死路径）→ F **和** G 报红；
+   ⑥ 把 homepage 改成 `.../blob/master/docs/不存在.md` → G 报红；
+   ⑦ 把 `docs/.repo-homepage` 清空 → D 报红；
+   ⑧ 还原 → 必须 exit 0。
+
 用法：
     python3 scripts/check-repo-feature-claims.py          # 巡检（有问题 → exit 1）
     python3 scripts/check-repo-feature-claims.py --verbose # 打印每处判定细节
+    python3 scripts/check-repo-feature-claims.py --sync-homepage  # 显式联网刷新 docs/.repo-homepage
 """
 
 from __future__ import annotations
 
 import os
 import re
+import subprocess
 import sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # ── 真相来源文件 ──────────────────────────────────────────────
 FEATURES_FILE = os.path.join(REPO_ROOT, "docs", ".repo-features")
+HOMEPAGE_FILE = os.path.join(REPO_ROOT, "docs", ".repo-homepage")
+ALLOWED_DOMAINS_FILE = os.path.join(REPO_ROOT, "docs", ".allowed-domains")
+DISABLED_ENDPOINTS_FILE = os.path.join(REPO_ROOT, "docs", ".disabled-endpoints")
+
+# 📌 判据 G 只对**本仓库**的 blob/tree 链接做 git 存在性校验（本地可判，不联网）
+SELF_REPO = "nplszfl/OmniTradeERP"
 
 # 📌 **扫描范围 = 保护范围**（规则 156）：
 #    根目录所有 `*.md` + `docs/*.md` —— 和第 67 道闸门 `check-doc-links.py` 保持一致，
@@ -201,6 +250,10 @@ def collect_docs():
 def main() -> int:
     verbose = "--verbose" in sys.argv
 
+    # 📌 **联网的那一步单独放在这里**（显式触发）—— 判据本身不联网（规则 99）。
+    if "--sync-homepage" in sys.argv:
+        return sync_homepage()
+
     feats = parse_features(FEATURES_FILE)
     if "discussions" not in feats:
         print("❌ 仓库级功能宣称闸门：真相来源文件缺失或缺项")
@@ -278,6 +331,11 @@ def main() -> int:
                     ctx,
                 )
 
+    # ── D/E/F/G：homepage（侧边栏 Website）── 2026-12-22 新增 ──────────
+    hp_findings = check_homepage(verbose)
+    for f in hp_findings:
+        findings.append(f)
+
     if findings:
         print("❌ 仓库级功能宣称闸门：发现 %d 处问题\n" % len(findings))
         for f in findings:
@@ -288,15 +346,165 @@ def main() -> int:
             "   → 访客点 README 的 Discussions 能打开，点 CONTRIBUTING 又被告知是死链\n"
             "   → 「这文档不可信」→ 掉头走（漏斗流失）。\n"
             "✅ 修法：把文档里对**已开启**功能的否定描述删掉/改正，"
-            "并跑 `python3 scripts/sync-repo-features.py` 刷新真相来源文件。"
+            "并跑 `python3 scripts/sync-repo-features.py` 刷新真相来源文件。\n"
+            "   → homepage 相关的红：改 GitHub 上的 homepage，"
+            "再跑 `python3 scripts/check-repo-feature-claims.py --sync-homepage`。"
         )
         return 1
 
     if verbose:
         print("  实际值：has_discussions=%s（来自 docs/.repo-features）" % actual_str)
+        print("  实际值：homepage=%s（来自 docs/.repo-homepage）" % read_homepage() or "（空）")
     print("✅ 仓库级功能宣称：%d 处否定宣称 / %d 处带值断言 / %d 处肯定宣称 均与仓库一致"
           % (checked["A"], checked["B"], checked["C"]))
+    print("✅ 仓库 homepage（侧边栏 Website）判据 D/E/F/G 通过：%s" % read_homepage())
     return 0
+
+
+# ══════════════════════════════════════════════════════════════════════
+# homepage（侧边栏 Website）判据 —— 2026-12-22 新增
+# ══════════════════════════════════════════════════════════════════════
+
+def read_homepage() -> str:
+    """读 `docs/.repo-homepage` 的第一行非注释内容（空 → 返回 ''）。"""
+    if not os.path.exists(HOMEPAGE_FILE):
+        return ""
+    for raw in read(HOMEPAGE_FILE).split("\n"):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        return line.split("#", 1)[0].strip()
+    return ""
+
+
+def parse_list_file(path: str) -> list:
+    """读 `docs/.allowed-domains` / `docs/.disabled-endpoints` 的一行一项清单。"""
+    items = []
+    if not os.path.exists(path):
+        return items
+    for raw in read(path).split("\n"):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        items.append(line.split("#", 1)[0].strip())
+    return [i for i in items if i]
+
+
+def sync_homepage() -> int:
+    """显式联网刷新 `docs/.repo-homepage`（判据本身不联网 → 规则 99）。"""
+    try:
+        out = subprocess.check_output(
+            ["gh", "api", "repos/" + SELF_REPO, "--jq", ".homepage"],
+            text=True, stderr=subprocess.PIPE,
+        ).strip()
+    except (subprocess.CalledProcessError, FileNotFoundError) as e:
+        print("❌ 拉取 homepage 失败：%s" % str(e)[:200])
+        print("   → 确认 `gh` 已登录：`gh auth status`")
+        return 1
+    if out == "null":
+        out = ""
+    header = (
+        "# 仓库侧边栏 Website（`homepage` 字段）—— 第 87 道闸门判据 D/E/F/G 的真相来源\n"
+        "#\n"
+        "# 📌 **本文件是快照**，由 `python3 scripts/check-repo-feature-claims.py --sync-homepage`\n"
+        "#    从 GitHub API 实拉生成。判据本身**不联网**（规则 99：联网会 flaky）。\n"
+        "# 📌 改了 GitHub 上的 homepage 之后必须回来跑一次 `--sync-homepage`，\n"
+        "#    否则闸门拿的是过期快照（与 docs/.repo-features 同性质）。\n"
+        "#\n"
+        "# ── 格式 ───────────────────────────────────────────────────────────────\n"
+        "#   第一行非注释内容 = homepage URL（留空表示 GitHub 上是 null）\n"
+        "#\n"
+        "# 📌 **2026-12-22 实测**：此前 homepage 一直是 `null`（侧边栏 Website 空着），\n"
+        "#    而 `has_wiki=true` 却零页面 → 两个「开了但没内容」型缺口，同日已修。\n"
+        "#\n"
+    )
+    with open(HOMEPAGE_FILE, "w", encoding="utf-8") as f:
+        f.write(header + (out if out else "") + "\n")
+    print("✅ 已刷新：docs/.repo-homepage → %s" % (out if out else "（空）"))
+    return 0
+
+
+def check_homepage(verbose: bool = False) -> list:
+    """判据 D/E/F/G。返回 findings 列表（空 = 全通过）。"""
+    findings = []
+
+    # ── D：真相来源必须存在且非空 ─────────────────────────────
+    #    📌 **不能静默绿**（规则 79）：快照缺失 = 判据瞎了 = 必须红。
+    homepage = read_homepage()
+    if not homepage:
+        findings.append(
+            "[D] `docs/.repo-homepage` 缺失或为空 → **判据瞎了**（规则 79：不能静默绿）。\n"
+            "      ✅ 修法：`python3 scripts/check-repo-feature-claims.py --sync-homepage`\n"
+            "      📌 侧边栏 Website 空着 = 访客点进 README 之前就少一个入口"
+            "（2026-12-21 实测 homepage 一直是 null）。"
+        )
+        return findings
+
+    # ── E：必须是 http(s) 且 host 在白名单内 ──────────────────
+    m = re.match(r"^(https?)://([^/\s?#]+)(/.*)?$", homepage, re.I)
+    if not m:
+        findings.append(
+            "[E] homepage 不是合法的 http(s) URL：`%s`\n"
+            "      ✅ 修法：改成 `https://<白名单域名>/<路径>`" % homepage[:120]
+        )
+        return findings
+
+    host = m.group(2).lower()
+    path = m.group(3) or "/"
+    allowed = [d.lower() for d in parse_list_file(ALLOWED_DOMAINS_FILE)]
+    if host not in allowed:
+        findings.append(
+            "[E] homepage 的域名 `%s` **不在 `docs/.allowed-domains` 白名单内** → `%s`\n"
+            "      📌 允许的域名：%s\n"
+            "      📌 **这正是 issue #15「老哥，你的连接打不开了」的成因** ——\n"
+            "         README 曾挂 `erp.demo.com`（无 DNS 记录、且不是我们拥有的域名）。\n"
+            "      ✅ 修法：换成本仓库真实存在的地址，或把域名加进白名单（先确认它真能解析）。"
+            % (host, homepage[:120], ", ".join(allowed) or "（白名单为空）")
+        )
+
+    # ── F：路径不得命中死路径黑名单 ───────────────────────────
+    disabled = parse_list_file(DISABLED_ENDPOINTS_FILE)
+    hit = [frag for frag in disabled if frag in path]
+    if hit:
+        findings.append(
+            "[F] homepage 的路径命中 `docs/.disabled-endpoints` 死路径黑名单：%s → `%s`\n"
+            "      📌 本仓库默认分支是 **master**，不是 main → `/blob/main` 下任何文件都是 404。\n"
+            "      ✅ 修法：把路径里的 %s 换成真实存在的路径。"
+            % (", ".join(hit), homepage[:120], ", ".join(hit))
+        )
+
+    # ── G：本仓库 blob/tree 链接 → git 对象必须存在（本地可判，不联网）──
+    #    📌 只对**本仓库**的链接判；指向别的仓库/站点的 homepage 只过 E/F。
+    #    🔴 **正则必须认 `/<owner>/<repo>/blob/<ref>/<path>` 这个真实形状** ——
+    #       第一版写的是 `^/(?:blob|tree)/...`，而真实 URL 的 path 以 `/<owner>/<repo>` 开头
+    #       → **永远匹配不上 → 判据静默失效 = 假绿**（规则 79）。
+    sm = re.match(
+        r"^/([^/]+)/([^/]+)/(?:blob|tree)/([^/]+)/(.*)$", path, re.I
+    )
+    if sm and host == "github.com":
+        owner, repo, ref, obj_path = (
+            sm.group(1).lower(), sm.group(2).lower(),
+            sm.group(3), sm.group(4).split("?", 1)[0].split("#", 1)[0],
+        )
+        if "%s/%s" % (owner, repo) == SELF_REPO.lower():
+            try:
+                subprocess.check_call(
+                    ["git", "-C", REPO_ROOT, "cat-file", "-e", "%s:%s" % (ref, obj_path)],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+            except subprocess.CalledProcessError:
+                findings.append(
+                    "[G] homepage 指向本仓库的 `%s`，但 `git cat-file -e %s:%s` **失败**\n"
+                    "      → 该 ref/路径**在本地仓库里不存在** → 点开大概率 404。\n"
+                    "      ✅ 修法：确认分支名（本仓库是 master）与文件路径都真实存在。"
+                    % (path, ref, obj_path)
+                )
+            except FileNotFoundError:
+                # 没有 git → 保守不判（规则 99：宁可漏报不要误报）
+                if verbose:
+                    print("  ℹ️ 找不到 `git`，跳过判据 G")
+
+    return findings
 
 
 if __name__ == "__main__":

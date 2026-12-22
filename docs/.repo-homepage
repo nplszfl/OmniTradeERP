@@ -1,0 +1,14 @@
+# 仓库侧边栏 Website（`homepage` 字段）—— 第 87 道闸门判据 D/E/F/G 的真相来源
+#
+# 📌 **本文件是快照**，由 `python3 scripts/check-repo-feature-claims.py --sync-homepage`
+#    从 GitHub API 实拉生成。判据本身**不联网**（规则 99：联网会 flaky）。
+# 📌 改了 GitHub 上的 homepage 之后必须回来跑一次 `--sync-homepage`，
+#    否则闸门拿的是过期快照（与 docs/.repo-features 同性质）。
+#
+# ── 格式 ───────────────────────────────────────────────────────────────
+#   第一行非注释内容 = homepage URL（留空表示 GitHub 上是 null）
+#
+# 📌 **2026-12-22 实测**：此前 homepage 一直是 `null`（侧边栏 Website 空着），
+#    而 `has_wiki=true` 却零页面 → 两个「开了但没内容」型缺口，同日已修。
+#
+https://github.com/nplszfl/OmniTradeERP/blob/master/docs/Home.md
