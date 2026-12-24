@@ -631,6 +631,12 @@ jobs:
     #    🔴 **病灶（实测）**：欢迎帖 Discussions #16（英文访客第一站）写着
     #       「26 microservices」「81 checks」，而仓库实际是 23 个 service 模块 / 91 道闸门
     #       → **静默漂了 3 周，90 道闸门一个字都没说**。
+    #    🔴 **2026-12-24 同一个失败模式在 #18 帖上又复现了一次**：中文访客第一条正式帖
+    #       写着「113 张表 / 1153 个单元测试 / 85 道闸门 / 已接 5 个平台」，实测是
+    #       **112 / 1189 / 92 / 2** —— 其中「已接 5 个平台」是 README 2026-12-10
+    #       就拆掉的谎报（eBay/Lazada/TikTok 订单同步全是 `throw notImplemented`）。
+    #       → 当天把判据从 2 个口径扩到 **5 个**（microservices / gates / tables /
+    #       unit_tests / order_sync_platforms），**闸门数不变 → 零全仓漂移**。
     #    🔴 **为什么所有闸门都拦不住**：现有闸门的扫描范围**全部是仓库内的文件**，
     #       而 Discussions / Release 页 / 仓库 About 是 **GitHub 托管**的 →
     #       天然在所有闸门之外（和第 82 道闸门当初「英文贡献入口不在范围里」是同一个失败模式：
@@ -638,7 +644,8 @@ jobs:
     #    📌 **判据不联网**（规则 99）：真相来源 = `docs/.hosted-surface-claims`（人工刷新快照）
     #       → 闸门只校验快照里的数字与仓库事实一致，不去拉 GitHub API → 不会 flaky。
     #    ⚠️ **能力边界（写在这里而非假装没有）**：快照是人工维护的 →
-    #       它守得住「已登记的托管页面不许漂」，**守不住「压根没登记的托管页面」**。
+    #       它守得住「已登记的托管页面不许漂」，**守不住「压根没登记的托管页面」**；
+    #       `order_sync_platforms` 只守**数字**，页面上的**平台名单**靠人工核对。
     - name: 托管页面口径（Discussions / Release 页上的数字不许漂）
       run: python3 scripts/check-hosted-surface-claims.py
 
