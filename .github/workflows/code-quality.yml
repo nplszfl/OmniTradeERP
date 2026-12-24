@@ -283,6 +283,15 @@ jobs:
         # ⚠️ 能力边界：守得住「已登记的托管页面」，守不住「没登记的托管页面」；
         #    `order_sync_platforms` 只守数字，页面上的平台名单靠人工核对。
         python3 scripts/check-hosted-surface-claims.py
+        # 📌 **「谁在等回复」的判据必须是对的**（第 94 道闸门 · 2026-12-24）
+        # 病灶：GROWTH-PLAN 写「15 个 issue 全部有维护者回复」，用的是**错判据**
+        # 「维护者有没有回过」，正确判据是「**最后一条评论**是不是访客的」
+        # → issue #6 访客 2026-07-17 的追问**等了 5 个月**却判成「已回复」。
+        # 本闸门用快照里的原始事实（last_author + maintainers）**独立重算** awaiting，
+        # 谁把 sync 脚本改回错判据都会红。
+        # 真相来源：`docs/.awaiting-reply`（`scripts/sync-awaiting-reply.py` 实拉，判据不联网）。
+        # ⚠️ **刻意不做过期断言**（ℹ️ 只提示）：按日期判红 = 没人改代码 CI 也会红 = 时间炸弹。
+        python3 scripts/check-awaiting-reply.py
         # 📌 **已发布的 Release 页面不许漂，也不许留着已撤回的谎报**（第 93 道闸门 · 2026-12-21）
         # 病灶：v1.5.0 页面写「库存预测服务 - Prophet/ARIMA」，而仓库自己已在
         # `InventoryPredictionServiceImpl` 里写明那是**谎报事实**（实际是移动平均+季节性因子）；

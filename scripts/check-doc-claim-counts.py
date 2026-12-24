@@ -164,6 +164,26 @@ RE_GATE = re.compile(
     r"(?:自动化质量闸门|质量闸门|闸门|quality gates?)" + EN_WORD_END,
     re.I,
 )
+# 🔴 **B 的反向形态：关键词在前、数字在后**（2026-12-24 实测抓到的盲区）
+#
+#    `docs/Home.md` 第 49 行的表格是这么写的：
+#        | 🧪 **自动化闸门** | **92 道**，每次 push 都跑，红了不许合 |
+#    → 「闸门」在数字**前面** → `RE_GATE`（数字必须在关键词前）**完全失配**
+#    → 实测 `--verbose` 只报「5 处闸门数」，这一处**在闸门全绿的情况下漂着**。
+#
+#    📌 **这是规则 100 的「只认一种写法 = 双向失明」**：判据认了「92 道闸门」，
+#       就对「自动化闸门 | 92 道」**一个字都不会说** —— 而后者是
+#       `docs/Home.md`（仓库文档首页）里**唯一**的闸门数声明。
+#
+#    📌 **加宽前先量过（规则 99）**：这个形态在五件套里**恰好只命中 Home.md:49 一处**，
+#       `GROWTH-PLAN.md` 里的 3 处（`自动化质量闸门 | **92**` / `闸门 81` /
+#       `第 87 道闸门 2026-12-08`）**不在 DOC_FILES 里** → 不会误伤。
+#       若哪天把 GROWTH-PLAN 纳入范围，必须先重扫一遍再决定豁免。
+RE_GATE_REV = re.compile(
+    r"(?:自动化质量闸门|质量闸门|自动化闸门|闸门|quality gates?)" + GAP +
+    r"\|?" + GAP + r"(\d+)" + GAP + r"(?:道|个)?",
+    re.I,
+)
 # C：单元测试数量（中文/英文）
 RE_UNIT_TEST = re.compile(
     r"(\d+)" + GAP + r"(?:\+|个)?" + GAP +
@@ -301,6 +321,11 @@ def main() -> int:
 
     findings = []
     checked = {"A": 0, "B": 0, "C": 0}
+    # 📌 **B / B' 去重**（2026-12-24 新增 B' 时引入）：
+    #    两条正则的匹配区间不同 → 同一条声明可能被两条都命中 → 报两次。
+    #    按 (文件, 行, 数字) 去重，**并且把 B 已命中的登记进去**
+    #    （否则 B' 会把 B 报过的同一条再报一遍 = 读者以为有两个问题）。
+    seen_gate_claims = set()
 
     for rel in DOC_FILES:
         path = os.path.join(REPO_ROOT, rel)
@@ -332,9 +357,36 @@ def main() -> int:
             if is_snapshot(text, m.start(), ctx) or is_ordinal(text, m.start()):
                 continue
             checked["B"] += 1
+            seen_gate_claims.add((rel, line, claimed))
             if claimed != gates:
                 findings.append(
                     f"[B] `{rel}:{line}` 说「**{claimed}** 道/个质量闸门」，"
+                    f"但 `scripts/check-*.py` 实际有 **{gates}** 道"
+                    f" → **对外宣称的数量已漂**"
+                    f"（当前实际：`{gates}`）"
+                )
+
+        # ── B'：闸门数量（**关键词在前、数字在后**的表格形态）────────
+        #    📌 2026-12-24 新增：原判据要求「数字在关键词前」，
+        #       对 `| 🧪 **自动化闸门** | **92 道** |` 这种写法**完全失明**。
+        #    📌 **豁免规则与 B 完全一致**（历史快照 / 序数引用都不判）。
+        #    📌 **去重**：同一条声明若已被 B 命中过，不重复计数 ——
+        #       数字位置不同 → 两条正则的匹配区间不同，按 (行, 数字) 去重。
+        for m in RE_GATE_REV.finditer(text):
+            claimed = int(m.group(1))
+            line = line_of(text, m.start())
+            ctx = context_of(text, m.start())
+            if is_snapshot(text, m.start(), ctx) or is_ordinal(text, m.start()):
+                continue
+            key = (rel, line, claimed)
+            if key in seen_gate_claims:
+                continue
+            seen_gate_claims.add(key)
+            checked["B"] += 1
+            if claimed != gates:
+                findings.append(
+                    f"[B] `{rel}:{line}` 说「质量闸门 **{claimed}** 道」"
+                    f"（关键词在数字**前**的表格形态），"
                     f"但 `scripts/check-*.py` 实际有 **{gates}** 道"
                     f" → **对外宣称的数量已漂**"
                     f"（当前实际：`{gates}`）"

@@ -1,0 +1,53 @@
+# 谁在等回复（机器可读真相来源）—— 第 94 道闸门 `check-awaiting-reply.py` 的判据依据
+#
+# 📌 **本文件由 `scripts/sync-awaiting-reply.py` 自动生成** —— 请勿手工编辑整份文件。
+# 📌 有人新发 issue / PR / Discussion，或任何一条评论被追加之后，跑一次：
+#    `python3 scripts/sync-awaiting-reply.py --write`
+#
+# 📌 **判据（2026-12-23 Day 18 实测踩出来的错判据，本轮定型）**：
+#    ✅ 正确 = 「**最后一条评论**是不是访客的」
+#    ❌ 错误 = 「维护者**有没有回过**」（有来有回的对话里两者结果相反）
+#    → 错判据把 issue #6 判成「已回复」，而访客 2026-07-17 的追问**等了 5 个月**。
+#
+# ── 格式 ───────────────────────────────────────────────────────────────
+#   maintainers = <login>,<login>          # 有 push 权限的协作者（实拉）
+#   synced_at   = <YYYY-MM-DD>             # 本快照的实拉日期（闸门只提示，不过期不报红）
+#   <kind>/<number> | author = <login> | last_author = <login|-> | last_at = <YYYY-MM-DD|->
+#                    | comments = <n> | awaiting = yes|no
+#
+#   kind = issue | pr | discussion
+#   `last_author = -` 表示**没有任何评论**（此时按 `author` 兜底判 awaiting）
+#
+# 📌 **`synced_at` 只用于提示，绝不因为「过期」报红** —— 见闸门 docstring 的
+#    「为什么不做新鲜度断言」：按日期判红 = 没人改代码 CI 也会红 = 时间炸弹。
+#
+# 📌 **能力边界（如实写）**：
+#    1. 本快照**不会自动跟上** GitHub 上的变化 —— 判据不联网（规则 99）。
+#    2. 「谁算维护者」由本脚本从 collaborators（push 权限）实拉；
+#       外部 PR #17 的作者 `p-w` **不是**协作者 → 他的追问会正确判成「在等」。
+#       若有人以协作者身份进来但不该算维护者，需人工改 `maintainers` 并重跑。
+#    3. 每次最多拉 100 条（见脚本 PAGE_SIZE）—— 超过会静默漏，
+#       以 `totalCount` 实测值为准。
+#
+
+# ── 维护者名单（实拉自 collaborators，push 权限）────────────────────────
+maintainers = nplszfl
+synced_at = 2026-12-24
+
+# ── 登记项（nplszfl/OmniTradeERP）────────────────────────────────────────────
+issue/1 | author = linfanxiao1314520 | last_author = nplszfl | last_at = 2026-12-04 | comments = 2 | awaiting = no
+issue/2 | author = laoge929-ctrl | last_author = nplszfl | last_at = 2026-12-04 | comments = 2 | awaiting = no
+issue/3 | author = jxfsuda | last_author = nplszfl | last_at = 2026-12-04 | comments = 3 | awaiting = no
+issue/4 | author = yelochina | last_author = nplszfl | last_at = 2026-07-09 | comments = 3 | awaiting = no
+issue/5 | author = ai-shady | last_author = nplszfl | last_at = 2026-12-04 | comments = 2 | awaiting = no
+issue/6 | author = 0911-yc | last_author = nplszfl | last_at = 2026-12-23 | comments = 4 | awaiting = no
+issue/7 | author = heyMarte | last_author = nplszfl | last_at = 2026-12-04 | comments = 2 | awaiting = no
+issue/8 | author = heyMarte | last_author = nplszfl | last_at = 2026-12-04 | comments = 6 | awaiting = no
+issue/9 | author = dazizaitian531 | last_author = nplszfl | last_at = 2026-12-04 | comments = 3 | awaiting = no
+issue/11 | author = Wayne5155 | last_author = nplszfl | last_at = 2026-12-06 | comments = 2 | awaiting = no
+issue/12 | author = dazizaitian531 | last_author = nplszfl | last_at = 2026-12-04 | comments = 5 | awaiting = no
+issue/14 | author = yywmickey520 | last_author = nplszfl | last_at = 2026-12-04 | comments = 3 | awaiting = no
+issue/15 | author = wucheng520 | last_author = nplszfl | last_at = 2026-12-04 | comments = 2 | awaiting = no
+discussion/16 | author = nplszfl | last_author = - | last_at = - | comments = 0 | awaiting = no
+discussion/18 | author = nplszfl | last_author = nplszfl | last_at = 2026-12-23 | comments = 2 | awaiting = no
+discussion/19 | author = aimi9933 | last_author = nplszfl | last_at = 2026-12-20 | comments = 1 | awaiting = no
