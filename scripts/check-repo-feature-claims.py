@@ -336,6 +336,10 @@ def main() -> int:
     for f in hp_findings:
         findings.append(f)
 
+    # ── H：开关 = true 但内容数 = 0（「开了但没内容」）── 2026-12-25 新增 ──
+    for f in check_empty_surfaces(feats, verbose):
+        findings.append(f)
+
     if findings:
         print("❌ 仓库级功能宣称闸门：发现 %d 处问题\n" % len(findings))
         for f in findings:
@@ -503,6 +507,89 @@ def check_homepage(verbose: bool = False) -> list:
                 # 没有 git → 保守不判（规则 99：宁可漏报不要误报）
                 if verbose:
                     print("  ℹ️ 找不到 `git`，跳过判据 G")
+
+    return findings
+
+
+def parse_counts(path: str) -> dict:
+    """读 `docs/.repo-features` 里的**内容计数**（`key = <int>`）。
+
+    📌 **为什么不复用 `parse_features`**：那个函数只认 `true`/`false`，
+       遇到 `projects_items = 1` 会**静默跳过** → 计数永远读不到 → 判据 H 全瞎
+       → **真空绿**（规则 79）。所以计数单独解析，且**必须能解析出 0**
+       （`0` 是有效值 = 「开着但空的」，绝不能被当成「没有这一项」）。
+    """
+    counts = {}
+    if not os.path.exists(path):
+        return counts
+    for raw in read(path).split("\n"):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k = k.strip().lower()
+        v = v.split("#", 1)[0].strip()
+        if not re.match(r"^\d+$", v):
+            continue
+        counts[k] = int(v)
+    return counts
+
+
+# 开关 key → 内容计数 key
+#    📌 只登记**本仓库真的对外挂着入口**的两个功能（规则 99：不硬凑）。
+#    Wiki / Pages / Sponsors 在本仓库是**关着**的 → 没有「开着但空」这个形状。
+SURFACE_COUNT_KEYS = {
+    "projects": "projects_items",
+    "discussions": "discussions_count",
+}
+
+
+def check_empty_surfaces(feats: dict, verbose: bool = False) -> list:
+    """判据 H：**开关 = true 但内容数 = 0** → 侧边栏挂着入口、点进去是空的。
+
+    🔴 **为什么要有这条**（2026-12-25 实测）：
+       `has_projects=true` 而 `projectsV2.totalCount=0` 这个缺口
+       **2026-12-22 就被记录进 GROWTH-PLAN 的「下一步」**，到 2026-12-25 才修 ——
+       **拖了 3 天，没有任何一道闸门说过一个字**。
+       原因是本闸门原本只守「**文档宣称** vs **开关**」，
+       守不住「**开关** vs **里面有没有东西**」。
+
+    📌 **不联网**（规则 99）：计数来自 `docs/.repo-features` 快照，
+       由 `scripts/sync-repo-features.py --write` 实拉。
+
+    📌 **计数缺失 = 判据瞎了 → 报红**（规则 79，不能静默绿）。
+       ⚠️ 这**不是**「按日期过期报红」那种时间炸弹：计数不会随时间变化，
+       只有**内容真的变了**（建了/删了看板、发了/删了帖）才会漂。
+    """
+    findings = []
+    counts = parse_counts(FEATURES_FILE)
+
+    for feature, count_key in sorted(SURFACE_COUNT_KEYS.items()):
+        if not feats.get(feature):
+            continue          # 功能是关的 → 没有「开着但空」这个形状
+        if count_key not in counts:
+            findings.append(
+                "[H] `docs/.repo-features` 里**缺少内容计数** `%s`（而 `%s = true`）\n"
+                "      → 判据瞎了（规则 79：不能静默绿）—— 快照是旧的或从没跑过计数。\n"
+                "      ✅ 修法：`python3 scripts/sync-repo-features.py --write`"
+                % (count_key, feature)
+            )
+            continue
+        n = counts[count_key]
+        if n == 0:
+            findings.append(
+                "[H] `%s = true` 但 `%s = 0` → **侧边栏挂着入口，点进去是空的**\n"
+                "      → 访客看到的是「半成品」印象（与 2026-12-22 修掉的「空 Wiki」同性质）。\n"
+                "      ✅ 两条修法，二选一：\n"
+                "         ① **放真内容**（本仓库 2026-12-25 走的就是这条：建公开路线图看板）；\n"
+                "         ② **把开关关掉**（`gh api -X PATCH repos/O/R -F %s=false`），\n"
+                "            侧边栏少一个空入口 —— 之后再跑一次 sync 刷新快照。"
+                % (feature, count_key, "has_" + feature)
+            )
+        elif verbose:
+            print("  ℹ️ [H] %s = true，%s = %d（非空）" % (feature, count_key, n))
 
     return findings
 

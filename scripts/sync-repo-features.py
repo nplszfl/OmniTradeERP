@@ -56,7 +56,32 @@ def gh_api_json(repo: str) -> dict:
     return json.loads(out)
 
 
-def render(values: dict) -> str:
+def gh_graphql_counts(repo: str) -> dict:
+    """用 GraphQL 实拉「开了的功能里到底有没有内容」。
+
+    📌 **为什么必须单独拉**（2026-12-25 实测踩出来的缺口）：
+       REST 的 `has_projects` / `has_discussions` 只告诉你**开关**，
+       不告诉你**里面有没有东西** → 「开了但没内容」这一类缺口
+       （侧边栏挂着入口、点进去是空的）在**所有闸门之外**，
+       实测从 2026-12-22 记录到 2026-12-25 修了，**拖了 3 天没有任何红灯**。
+    """
+    owner, name = repo.split("/", 1)
+    q = ('{ repository(owner:"%s", name:"%s") {'
+         ' projectsV2 { totalCount }'
+         ' discussions { totalCount }'
+         ' } }' % (owner, name))
+    out = subprocess.check_output(
+        ["gh", "api", "graphql", "-f", "query=" + q],
+        text=True, stderr=subprocess.PIPE,
+    )
+    data = json.loads(out).get("data", {}).get("repository", {}) or {}
+    return {
+        "projects_items": int((data.get("projectsV2") or {}).get("totalCount") or 0),
+        "discussions_count": int((data.get("discussions") or {}).get("totalCount") or 0),
+    }
+
+
+def render(values: dict, counts: dict = None) -> str:
     header = (
         "# 仓库级功能开关（机器可读真相来源）—— 第 87 道闸门 `check-repo-feature-claims.py` 的判据依据\n"
         "#\n"
@@ -83,6 +108,24 @@ def render(values: dict) -> str:
             continue
         lines.append("%s = %-5s # %s\n"
                      % (key, "true" if values[key] else "false", notes.get(key, "")))
+
+    # 📌 **内容计数**（2026-12-25 新增）：开关 = true 但计数 = 0 = 「开了但没内容」
+    #    → 侧边栏挂着入口、点进去是空的 → 「半成品」印象（与 2026-12-22 的空 Wiki 同性质）。
+    #    ⚠️ **计数写进快照，判据不联网**（规则 99）—— 与 `.repo-features` 本身同性质。
+    if counts:
+        lines.append(
+            "#\n"
+            "# 📌 **内容计数**（2026-12-25 新增）：\n"
+            "#    开关 = true 但计数 = 0 → 侧边栏挂着入口、点进去是空的\n"
+            "#    → 与 2026-12-22 修掉的「空 Wiki」完全同性质。\n"
+            "#    ⚠️ 计数是**快照**，改了 GitHub 上的内容之后要重跑本脚本。\n"
+            "#    📌 key 含义：projects_items = 仓库下 projectsV2 看板数；\n"
+            "#       discussions_count = Discussions 帖子数。\n"
+        )
+        for key in ("projects_items", "discussions_count"):
+            if key not in counts:
+                continue
+            lines.append("%s = %d\n" % (key, counts[key]))
     return "".join(lines)
 
 
@@ -113,15 +156,27 @@ def main() -> int:
         # has_sponsors 只有在开启赞助时才是 True；未开启时 API 可能返回 False 或 None
         values[key] = bool(val)
 
+    # 📌 **内容计数**（2026-12-25 新增）—— 拉失败**不致命**：
+    #    计数缺失只是「判据变瞎」，不该让整个刷新失败（规则 99：宁可漏报不要误报）。
+    counts = None
+    try:
+        counts = gh_graphql_counts(repo)
+    except (subprocess.CalledProcessError, FileNotFoundError, ValueError) as e:
+        print("⚠️ 拉内容计数失败（快照里将**没有计数** → 第 87 道闸门的 H 判据会红）：%s"
+              % str(e)[:200])
+
     print("仓库：%s" % repo)
     for key in ("discussions", "wiki", "pages", "projects", "sponsors"):
         print("  %-12s = %s" % (key, "true" if values.get(key) else "false"))
+    if counts:
+        for key in ("projects_items", "discussions_count"):
+            print("  %-18s = %d" % (key, counts.get(key, 0)))
 
     if not write:
         print("\nℹ️ 这是只读预览。加 `--write` 才会写进 docs/.repo-features。")
         return 0
 
-    content = render(values)
+    content = render(values, counts)
     with open(FEATURES_FILE, "w", encoding="utf-8") as f:
         f.write(content)
     print("\n✅ 已刷新：docs/.repo-features")

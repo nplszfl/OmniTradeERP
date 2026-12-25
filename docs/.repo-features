@@ -14,3 +14,12 @@ wiki = false # 仓库级 Wiki 开关（开了但**可能一个页面都没有** 
 pages = false # GitHub Pages 开关（关着 → 文档只放仓库 docs/ 目录）
 projects = true  # Projects 开关
 sponsors = false # Sponsors 开关
+#
+# 📌 **内容计数**（2026-12-25 新增）：
+#    开关 = true 但计数 = 0 → 侧边栏挂着入口、点进去是空的
+#    → 与 2026-12-22 修掉的「空 Wiki」完全同性质。
+#    ⚠️ 计数是**快照**，改了 GitHub 上的内容之后要重跑本脚本。
+#    📌 key 含义：projects_items = 仓库下 projectsV2 看板数；
+#       discussions_count = Discussions 帖子数。
+projects_items = 1
+discussions_count = 3

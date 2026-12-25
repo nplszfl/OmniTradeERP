@@ -60,6 +60,9 @@ OmniTrade ERP 是一个**跨境电商智能 ERP 系统**，基于 Spring Cloud A
 - [Releases](https://github.com/nplszfl/OmniTradeERP/releases)
 - [Issues](https://github.com/nplszfl/OmniTradeERP/issues)（报 Bug / 提需求，有模板引导）
 - [Discussions](https://github.com/nplszfl/OmniTradeERP/discussions)（提问 / 讨论）
+- [📋 公开路线图（已知缺口）](https://github.com/users/nplszfl/projects/1) —— **还没做的功能摊开挂在这里**，
+  每张卡片写了缺口来源 + 代码里的真实状态 + 按「业务动作能不能走完」判的验收标准。
+  📌 **卡片描述的是缺口，不是修复承诺** —— 只有对应代码真的合进 `master` 才会被划掉。
 - [贡献指南（中文）](../CONTRIBUTING.md) · [Contributing guide (English)](../CONTRIBUTING.en.md)
 
 ---

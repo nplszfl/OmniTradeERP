@@ -2,7 +2,7 @@
 
 <div align="center">
 
-[🌐 English](README.en.md) · [📖 详细文档](docs/Home.md) · [💬 Discussions](https://github.com/nplszfl/OmniTradeERP/discussions) · [🚀 快速开始](#-5分钟快速启动) · [🤝 贡献指南](CONTRIBUTING.md) · [🤝 Contributing (EN)](CONTRIBUTING.en.md)
+[🌐 English](README.en.md) · [📖 详细文档](docs/Home.md) · [💬 Discussions](https://github.com/nplszfl/OmniTradeERP/discussions) · [📋 公开路线图（已知缺口）](https://github.com/users/nplszfl/projects/1) · [🚀 快速开始](#-5分钟快速启动) · [🤝 贡献指南](CONTRIBUTING.md) · [🤝 Contributing (EN)](CONTRIBUTING.en.md)
 
 [![Java](https://img.shields.io/badge/Java-21-brightgreen.svg)](https://www.oracle.com/java/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.5-brightgreen.svg)](https://spring.io/projects/spring-boot)

@@ -152,18 +152,30 @@
 📌 **诚实说明**：本轮**没有改任何代码**，上面是核对结果不是修复承诺。
 已在本条讨论里回复访客，并承诺做完会回来说一声（不悄悄做完就算）。
 
-**「有 DDL 无写路径」清单（截至 2026-11-28）**
+**「有 DDL 无写路径」清单（2026-12-25 Day 21 复测，10 张 = 2 真缺口 + 2 架构决定 + 6 化石表）**
 
 ```
-✅ ab_test_result        ← Day 1 已接通
-✅ seo_optimization      ← Day 1 已接通
-✅ product_highlights    ← Day 1 已接通
-⬜ description_template  ← 已接通（f827c2a）
-⬜ inventory_turnover    ← 库存周转率表，待接线
-⬜ t_sync_log            ← 同步日志，待接线
-⬜ t_platform_product_mapping ← 平台商品映射，待接线
-⬜ t_finance_flow        ← 财务流水，待接线
+✅ ab_test_result              ← Day 1 已接通
+✅ seo_optimization            ← Day 1 已接通
+✅ product_highlights          ← Day 1 已接通
+✅ description_template        ← 已接通（f827c2a）
+✅ inventory_turnover          ← 已接通（ca4467a，2026-12-04）
+⬜ t_sync_log                  ← 🔴 真缺口：DDL 有、种子 11 行、**全项目无实体**
+⬜ t_platform_product_mapping  ← 🔴 真缺口：DDL 有、种子 10 行、**全项目无实体**
+🪨 t_finance_flow              ← 化石表：活表是 `fin_record`（`FinanceRecord.java` 实测存在）
+🪨 t_inventory / t_inventory_log / t_warehouse / t_warehouse_in_out / t_warehouse_in_out_item
+   ← 化石表：活表分别是 erp_inventory / erp_inventory_log / wms_warehouse / wms_* 单据
+⬜ chat_message / chat_session ← 🟡 架构决定（会话存 ChatSessionStore 内存/Redis，故意不落库）
 ```
+
+> 🔴 **Day 21 实测发现本文件第二周的排期与 `database/README.md` 直接矛盾**：
+> 那份 README 明写 `t_inventory` / `t_warehouse` / `t_finance_flow` 是**重构后故意留下的化石表**
+> （「老表成了没人读的化石表」），而本文件 **D9–D11 却排了「接线 `t_sync_log` /
+> `t_platform_product_mapping` / `t_finance_flow`」**。
+> → 实测逐个查实体：**`t_sync_log` / `t_platform_product_mapping` 确实全项目无实体（真缺口）**，
+>   而 **`t_finance_flow` 的活表 `fin_record` 已经有 `FinanceRecord.java`** → **D11 是在给化石表接线**。
+> 📌 **本轮只如实记录，没改排期** —— 改排期会动到功能线的范围，
+> 且得先定「`t_finance_flow` 该接线还是该删」，不是增长线能单方面决定的。
 
 ---
 
@@ -254,17 +266,18 @@ gh pr list --repo nplszfl/OmniTradeERP --state all --limit 50 --json number
 
 ### 关键指标与目标
 
-| 指标 | 制定时（2026-11-28） | D7 | D30 | D90 | **Day 19 实测（2026-12-24）** |
+| 指标 | 制定时（2026-11-28） | D7 | D30 | D90 | **Day 21 实测（2026-12-25）** |
 |------|------|----|----|----|------|
 | Star | 141 | 160 | 220 | 500 | **157**（D7 目标 160 → 差 3） |
-| Fork | 32 | 35 | 50 | 100 | **33**（D7 目标 35 → 差 2） |
+| Fork | 32 | 35 | 50 | 100 | **34**（D7 目标 35 → 差 1；12-24 是 33） |
 | **Watch** | **0** | **3** | **15** | **50** | **1**（D7 目标 3 → 差 2；**已不是 0**） |
 | Open Issue | 13 | ≤3 | ≤5 | ≤10 | **13**（**一条没少** —— 目标 ≤3 差得最远） |
 | 外部 PR | 0 | 0 | 1 | 5 | **1（已合并）**（**达到 D30 目标**） |
 | Release | 2 | 3 | 4 | 6 | **4**（**达到 D30 目标**） |
 | 英文 README | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 截图 | 0 | ≥5 | ≥10 | ≥15 | **5**（**达到 D7 目标**） |
-| DDL 无写路径的表 | 4 | 4 | 2 | **0** | **未复测**（Day 19 没跑主线 A 的脚本） |
+| 侧边栏空入口 | — | — | — | **0** | **0**（Day 17 关空 Wiki + Day 21 填实 Projects） |
+| DDL 无写路径的表 | 4 | 4 | 2 | **0** | **Day 21 复测：2 张真缺口**（`t_sync_log` / `t_platform_product_mapping`，全项目无实体）+ 2 张 chat_*（架构决定）+ 6 张化石表（**故意遗留**） |
 
 > 📌 **Day 19 加了「实测」这一列**（原来的「现在」列是 2026-11-28 的制定时值，
 > 放在「现状体检」表里会被误读成当前值 —— 两张表放同一个文件里却用不同日期，**这本身是漂移源**）。
@@ -301,11 +314,58 @@ gh pr list --repo nplszfl/OmniTradeERP --state all --limit 50 --json number
 
 ---
 
-## 📌 当前状态（2026-12-24 核实更新）
+## 📌 当前状态（2026-12-25 核实更新）
 
 > 📌 本段每次增长任务跑完都要更新 —— **这个文件是公开的，别让它过期到说谎**。
 
 **已完成**
+- ✅ **Day 21（2026-12-25）**：**把侧边栏那个「点进去是空的」Projects 换成真看板 —— 并补上唯一缺的机器兜底**
+  - 🔴 **病灶（实测，不是印象）**：`has_projects=true` 而 GraphQL `projectsV2.totalCount = 0`
+    → **侧边栏挂着 Projects 入口，点进去是空的** → 「半成品」印象。
+    📌 **这与 Day 17 修掉的「空 Wiki」是完全同性质的第二个实例** ——
+    而它 **2026-12-22 就被记录进本文件的「下一步」第 11 条，到今天才修，拖了 3 天**。
+  - 🔴 **为什么能拖 3 天 —— 这是本轮真正的发现**：
+    **没有任何一道闸门守得住「开关 vs 里面有没有东西」**。
+    第 87 道闸门只守「**文档宣称** vs **开关**」，而 REST 的 `has_projects` 只告诉你开关，
+    不告诉你里面有没有内容 → **这一整类缺口在所有闸门之外**。
+    📌 也就是说：**Day 17 修空 Wiki 是「运气好被发现了」，不是「被守住了」**。
+  - ✅ **修法走的是「放真内容」而不是「关掉开关」**（Day 17 关空 Wiki 是前者，本轮是后者）：
+    建了公开看板 **[OmniTradeERP 公开路线图](https://github.com/users/nplszfl/projects/1)**
+    （`public=true`，已回读确认挂在仓库下 `totalCount = 1`）。
+    → **选「放内容」的理由**：关掉只是让侧边栏少一个空入口；
+      放内容则给访客一个**持续关系的载体**（阶段一「Watch = 0 的根因是没有持续关系的载体」）。
+  - ✅ **看板里的 9 张卡片全部按实测写**，每张都含三段：**缺口来源**（哪条 issue / 讨论、谁提的、何时）、
+    **代码里的真实状态**（方法名 / 字段名级别）、**按「业务动作能不能走完」判的验收标准**。
+    实测句回读断言：`stockQuantity += quantity` / `没有任何字段指向销售订单` /
+    `FinanceType` / `bar_code` / `目标值` 全部在位（正文未被截断）。
+  - 📌 **看板 readme 里明写「卡片描述的是缺口，不是修复承诺」** ——
+    只有对应代码真的合进 `master` 才会被划掉。**不把「承认缺口」包装成「即将修复」**。
+  - ✅ **入口挂了三处**：`README.md` 首屏导航 / `README.en.md` 首屏导航 / `docs/Home.md` 快速链接
+    （`github.com` 已在 `docs/.allowed-domains` 白名单内 → 不会触发第 67 道闸门红）。
+  - ✅ **机器兜底：第 87 道闸门扩判据 H（闸门数不变 = 零漂移）** ——
+    | 断言 | 内容 |
+    |---|---|
+    | **H** | 开关 = `true` 但内容计数 = `0` → **报红**（侧边栏挂着入口、点进去是空的） |
+    | **H'** | 开关 = `true` 但**计数项缺失** → **报红**（判据瞎了，规则 79：不能静默绿） |
+    - 📌 **计数由 `sync-repo-features.py --write` 用 GraphQL 实拉**写进 `docs/.repo-features`
+      （`projects_items` / `discussions_count`），**判据本身不联网**（规则 99）。
+    - 🔴 **写判据时避开一个必然的假绿**：`parse_features()` 只认 `true`/`false`，
+      遇到 `projects_items = 1` 会**静默跳过** → 计数永远读不到 → 判据 H 全瞎 → 真空绿。
+      → 计数**单独解析**（`parse_counts()`），且**必须能解析出 `0`**（`0` 是有效值 = 开着但空，
+      绝不能被当成「没有这一项」）。
+    - ✅ **反向验证 6/6 通过**：基线绿 / 注入 `projects_items = 0` 红 / 注入 `discussions_count = 0` 红 /
+      删计数行红 / **反证**（`projects=false` + 计数 0 → **必须仍绿**，证明判据不是「见 0 就红」，
+      而是真的在看「开着 + 空」）/ 计数行带行尾注释仍绿。还原后工作树干净。
+  - ✅ **全量 93 道闸门 + 接线检查全绿**；**闸门数不变（仍 93）→ 零全仓漂移**
+    （沿用 Day 17 / Day 19 的取舍：能扩判据就不新写一道）。
+  - 🔴 **顺带发现本计划自身的一处错误（D11 的「接线化石表」）** ——
+    实测 `database/README.md` 明写 `t_finance_flow` 是**重构后故意留下的化石表**
+    （活表是 `fin_record`，`FinanceRecord.java` 实测存在），
+    而本文件第二周 D11 却写着「接线 `t_finance_flow`」—— **那项排期是在给化石表接线**。
+    📌 **D9 / D10 核实后是真缺口**（`t_sync_log` / `t_platform_product_mapping` 全项目无实体）→
+    只有 D11 需要改。**本轮没改排期**（超出增长线范围）→ 已如实记进下方「已知诚实残留」。
+  - ⚠️ **本轮没回任何 issue** —— 实测 **16 个开放目标（13 issue + 0 PR + 3 Discussions），0 个访客在等**
+    （第 94 道闸门重算 16/16 一致；`docs/.awaiting-reply` 已按今天实拉刷新）。
 - ✅ **Day 20（2026-12-24）**：**把「谁在等回复」的正确判据做成第 94 道闸门 —— Day 18 记下、Day 19 拖延了两天的判据缺陷本轮闭环**
   - 🔴 **病灶（实测，不是印象）**：`Day 7` 那句「15 个 issue 全部有维护者回复」用的是**错判据**：
 
@@ -814,17 +874,52 @@ gh pr list --repo nplszfl/OmniTradeERP --state all --limit 50 --json number
    目前只登记了 `discussions/16` 一处；About 写的是「订单同步已接 Amazon/Shopee」
    （**不是数量口径** → 不在第 92 道闸门的判据范围内）→ 需要扩判据，不只是补登记。
 11. ⬜ **homepage / Wiki 之后的下一步候选（已实测，等动手）**：
-    - **`has_projects=true` 但看板数为 0** —— 2026-12-22 实测 GraphQL
-      `projectsV2.totalCount = 0` → 侧边栏挂着 Projects，点进去是空的。
-      **与 Day 17 修的两个缺口完全同性质**（开了但没内容）。
-      ⚠️ **修法有两条，需先决定走哪条**：① 关掉 `has_projects`（和 Wiki 一样，
-      侧边栏少一个空入口）；② 建一个真实看板（把 GROWTH-PLAN 的每日任务搬上去）。
-      → ②更符合「给访客一个持续关系的载体」，但**需要决定放什么内容**，本轮没做。
+    - ✅ ~~**`has_projects=true` 但看板数为 0**~~ —— **Day 21（2026-12-25）已修**：
+      走的是「② 建一个真实看板」那条路（不是关掉开关）→
+      [公开路线图](https://github.com/users/nplszfl/projects/1)，9 张实测卡片，
+      并把「开关 vs 内容数」做成了第 87 道闸门的判据 H（**这一类缺口以后会红**）。
+      📌 **本条原本写「需先决定走哪条」—— 决定已做出，理由写在 Day 21 段里**。
     - 仓库 `topics` 有 **15 个**（实测）—— 是否过宽/过窄未评估。
+      📌 **Day 21 实测核过 `ebay` 这个 topic：不是谎报** ——
+      订单同步确实未实现（`EbayOrderSync` 4 个方法全 `throw notImplemented`），
+      但**竞品价格抓取真的覆盖 eBay**（`CompetitorScrapeServiceImpl`，OkHttp + Jsoup 真实现）
+      → topic 描述的是「仓库整体涉及 eBay」，成立 → **不动它**（避免拆错发现性）。
+    - 🔴 **Day 21 新发现的排期错误（未修，需功能线一起改）**：
+      本文件第二周 **D11「接线 `t_finance_flow`」与 `database/README.md` 直接矛盾** ——
+      那份 README 明写 `t_finance_flow` 是**重构后故意留下的化石表**，
+      活表是 `fin_record`（`FinanceRecord.java` 实测存在）。
+      → **按现排期做，等于给没人读的化石表接线**。
+      📌 **D9 / D10 核实后是真缺口**（`t_sync_log` / `t_platform_product_mapping` 全项目无实体）→
+      **只有 D11 需要改**。
+      📌 **本轮只如实记录，没有改排期** —— 改排期会动到功能线的范围，
+      且需要先确认「`t_finance_flow` 该接线还是该删」，不是增长线能单方面决定的。
 
 **已知诚实残留**
-- ⚠️ **Star 157 / Fork 33 / Watch 1**（**2026-12-24 实测**，与 12-23 相同）——
-  Star 自 2026-11-28 起只动了 **+16**（141 → 157）
+- 🔴 **Day 21（2026-12-25）对 Star / Watch 的直接拉动 = 0，且这一点不能靠「建了个看板」掩盖** ——
+  看板建好了、公开了、入口挂了，但**没有任何证据表明有人会去看它**：
+  9 张卡片是**我写的**，不是访客提的；访客能不能找到它，取决于会不会点侧边栏。
+  ⚠️ **本轮的收益是「不再挂空入口」+「这一类缺口以后会红」，不是「涨了 star」**。
+- 🔴 **看板的 9 张卡片目前全是 draft issue，没有绑定任何真实 issue / PR** ——
+  也就是说**它们与仓库的 issue 之间没有机器可验证的关联**：卡片不会因为某个 PR 落地而自动关闭，
+  只能靠人工划掉 → **时间一长就会漂**（与本仓库反复出现的「快照/登记漂移」同性质）。
+  📌 **本轮刻意没做自动关联** —— 绑 issue 需要功能线先建对应 issue，且会改动 issue 状态
+  （那属于功能线范围，不是增长线）。
+- 🔴 **看板在 `users/nplszfl` 路径下，不是 `nplszfl/OmniTradeERP` 的 org 级 Projects** ——
+  URL 是 `github.com/users/nplszfl/projects/1`。它**确实挂在仓库下**（`projectsV2.totalCount = 1`），
+  但访客若习惯性访问 `github.com/orgs/.../projects` 会找不到。
+  → 已在 README / README.en / Home.md 三个入口直接给出**绝对 URL**，绕开这个歧义。
+- ⚠️ **判据 H 的计数仍是「人工刷新」型快照** —— 删掉看板 / 删光 Discussions 之后
+  必须重跑 `sync-repo-features.py --write`，否则闸门拿的是过期计数 → **与
+  `.repo-features` / `.repo-homepage` / `.hosted-surface-claims` / `.release-page-mirrors` /
+  `.awaiting-reply` 是同一个「真相来源没接进 CI」问题的第六个实例**。
+  📌 **本轮没有把刷新动作接进 CI**（要联网调 `gh` → 判据会 flaky，规则 99）。
+  ⚠️ **但判据 H 与第 94 道不同：它不会「静默过期」** —— 快照里**缺计数项**会直接报红（H'），
+  只有「内容变了但计数没跟上」才漏。
+- ⚠️ **判据 H 只登记了 2 个功能**（`projects` / `discussions`）——
+  Wiki / Pages / Sponsors 在本仓库是**关着**的，没有「开着但空」这个形状 → **刻意不硬凑**（规则 99）。
+  → 若以后有人开了 Wiki / Pages / Sponsors，**判据 H 不会自动覆盖它们**，需要手工加进 `SURFACE_COUNT_KEYS`。
+- ⚠️ **Star 157 / Fork 34 / Watch 1**（**2026-12-25 实测**）——
+  Star 自 2026-11-28 起只动了 **+16**（141 → 157）；Fork 33 → 34（+1）
 - 🟢 **Watch 从 0 变成 1**（2026-12-22 起，连续三天实测仍是 1）—— **北极星指标第一次动了**
   ⚠️ **但 1 不是趋势，也证明不了任何因果**：
   - README 首屏的 Watch 入口（Day 10 加的）到底起没起作用**未验证**；

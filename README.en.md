@@ -10,7 +10,7 @@
 [![Forks](https://img.shields.io/github/forks/nplszfl/OmniTradeERP?style=flat)](https://github.com/nplszfl/OmniTradeERP/network)
 [![Last Commit](https://img.shields.io/github/last-commit/nplszfl/OmniTradeERP)](https://github.com/nplszfl/OmniTradeERP/commits/master)
 
-[中文文档（中文）](README.md) · [📖 Full Docs (中文)](docs/Home.md) · [🚀 Quick Start](#-quick-start)
+[中文文档（中文）](README.md) · [📖 Full Docs (中文)](docs/Home.md) · [📋 Public Roadmap (known gaps)](https://github.com/users/nplszfl/projects/1) · [🚀 Quick Start](#-quick-start)
 
 > 📌 **Using this in production? Hit 👀 Watch** — [subscribe to this repo](https://github.com/nplszfl/OmniTradeERP/subscription)
 > (GitHub calls it **Watch** — the bell icon in the top right. Star means "bookmark this";
