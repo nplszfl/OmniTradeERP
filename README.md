@@ -334,15 +334,16 @@ OmniTradeERP/
 ├── erp-inventory-service/      # 库存服务 (:8094)
 ├── erp-warehouse-service/      # 仓库服务 (:8092)
 ├── erp-finance-service/        # 财务服务 (:8090)
+├── erp-supplier-service/       # 供应商服务 (:8099) - 供应商/采购单/供应商评估
 ├── erp-tenant-service/         # 多租户服务 (:8095) - 租户隔离/平台凭证/数据完整性
 │
-# 🔥 AI服务 (v1.5.0+)
+# 🔥 AI 能力模块（4 个）
 ├── erp-pricing-service/         # 💰 智能定价 (:8087)
 ├── erp-inventory-prediction-service/  # 📊 库存预测 (:8088)
 ├── erp-ai-assistant-service/    # 💬 AI客服 + 🧠 RAG知识库 (:8089) - 向量检索+LLM多语言 7×24
 ├── erp-product-description-service/    # 📝 产品描述 (:8091)
 │
-# 🚀 智能商业服务 (v1.6.0+)
+# 🚀 智能商业模块（8 个）
 ├── erp-reporting-service/      # 📈 智能报表服务 (:8098) - 日报/周报/月报、Excel导出
 ├── erp-purchase-service/       # 🛒 智能采购建议 (:8093) - 采购预测、供应商比价、采购计划
 ├── erp-inventory-alert-service/ # ⚠️ 库存预警服务 (:8086) - 滞销商品检测、低库存预警
@@ -350,7 +351,7 @@ OmniTradeERP/
 ├── erp-product-recommendation-service/  # 🎯 AI智能选品推荐 (:8139) - 多因子加权评分+趋势预测+风险评估
 ├── erp-social-commerce-service/ # 🛍️ 社交电商服务 (:8096) - 达人带货/内容种草
 ├── erp-analytics-service/       # 📊 数据分析服务 (:8097) - 竞品定价数据分析
-├── erp-logistics-service/       # 🚚 物流服务 (:8100) - 物流跟踪/运费试算
+├── erp-logistics-service/       # 🚚 物流服务 (:8100) - 渠道管理 + 运费试算/推荐
 │
 ├── erp-web/                    # 前端 (Vue 3)
 ├── docker/                     # Docker配置
@@ -360,6 +361,22 @@ OmniTradeERP/
 
 > 📌 完整的服务端口表（**23 个**，与 `application.yml` 同源）：
 > 见 [docs/Architecture.md](docs/Architecture.md)。
+
+> 📌 **这棵树与实测同源**：全仓有 `SpringApplication.run` 的模块实测 **23** 个（另有
+> `erp-common` / `erp-llm-common` / `erp-platform-api` / `erp-assembly` 四个**不可启动**的库/装配模块，
+> `erp-web` 是前端）。**本树此前漏了 `erp-supplier-service`**，已补。
+>
+> ⚠️ **分组只是「按能力归类」，不是版本历史** —— 原先这里写的是
+> `# 🔥 AI服务 (v1.5.0+)` / `# 🚀 智能商业服务 (v1.6.0+)`。
+> 实测 `git ls-tree -d --name-only v1.5.0` 里**已经包含** `erp-inventory-alert-service` /
+> `erp-social-commerce-service` / `erp-analytics-service` 三个模块，
+> 把它们标成「v1.6.0+」是错的 → **版本号标签已去掉**（真实发版记录见「📝 更新日志」）。
+>
+> 🔴 **物流服务没有轨迹跟踪** —— 原先这行写的是「物流跟踪/运费试算」。
+> 实测该模块只有 `LogisticsChannel`（渠道）+ `LogisticsRate`（费率）两套实体，
+> 端点是 `/logistics/channels` `/calculate` `/recommend` `/rates` `/channel` `/rate` `/health`，
+> **全仓没有任何 `/track` 或轨迹类端点**；`trackingSupport` 只是一个渠道属性布尔字段。
+> 已按实测改成「渠道管理 + 运费试算/推荐」。
 
 ---
 

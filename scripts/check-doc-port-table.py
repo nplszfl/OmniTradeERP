@@ -25,6 +25,7 @@ tenant / social-commerce / analytics / supplier / logistics / anomaly-detection 
 | **A** | 文档里形如 `| <模块名> | <端口> |` 的表格行，**端口必须等于**该模块 `application.yml` 的 `server.port` |
 | **B** | **每个**有 `server.port` 的模块，都**必须出现在**文档的端口表里（不许漏） |
 | **D** | 有 `application.yml` 却**读不出** `server.port` 的模块 → **直接报红**（闸门对它失明 = 假绿） |
+| **E** | 两份 README 的「项目结构」代码块里，**必须列出全部可启动服务**（有 `SpringApplication.run` 的模块）→ 漏一个就报红 |
 
 📌 **C 的覆盖面与边界**（写清楚，免得下一个人以为它管全部）：
 - ✅ **所有 Markdown 表格**（不论表头是不是「端口」）里提到的 `erp-*` 服务 → **目录必须存在**
@@ -32,6 +33,29 @@ tenant / social-commerce / analytics / supplier / logistics / anomaly-detection 
 - ❌ **脱离表格的裸行**（`| erp-xxx | 8888 |` 前后有空行）→ **不查**
   （它**不是表格的一部分**，语义上不算「声明」；markdown 也不会把它渲染成表格）
   ⚠️ 这是**有意为之**的边界，不是漏网 → 写在这里是为了让它可审计。
+
+📌 **E 为什么单独立一条（2026-12-29 实测踩到）**：
+
+    A/B/C/D 全都只认 **markdown 表格**，而两份 README 的「项目结构」是
+    **代码块（```` ``` ````）里的一棵树** → **本闸门对它完全失明**。
+
+    实测：全仓有 `SpringApplication.run` 的模块 **23** 个，而
+    - `README.md` 的树只列了 **22** 个（漏 `erp-supplier-service`）
+    - `README.en.md` 的树只列了 **17** 个（漏 **6** 个：customer / supplier / tenant /
+      social-commerce / analytics / logistics）
+
+    🔴 **为什么「漏」比「写错」更贵**：树是**入口页**上「这项目有多大」的第一印象，
+    英文读者看到的英文门面比中文少 6 个服务 → **主动放弃自己 26% 的模块**。
+    而这 6 个模块**真实存在、能编译、有端口**，只是没人把名字写上去。
+
+    📌 **E 只查「全不全」，不查端口对不对**：
+    树里的端口写在注释里（`(:8080)`），是**散文形态**不是表格 → 形状判据会误报。
+    端口漂移由 A/B 在 `docs/Architecture.md` 的**端口表**上管（那份表与 `application.yml` 同源）。
+    → **这是刻意的分工，不是漏网**。
+
+    📌 **E 不判「树里列了不可启动的模块」** —— `erp-web`（前端）/ `erp-common`（库）
+    出现在树里是**合法的**（它们确实是仓库的一部分），判了就是假红（规则 99）。
+    「文档提到不存在的目录」由 C 管。
 
 📌 **端口怎么读（这一段本身就是「不对称判据」的教训，规则 55 / 100）**：
 
@@ -71,6 +95,8 @@ tenant / social-commerce / analytics / supplier / logistics / anomaly-detection 
 ③ 文档里写一个不存在的服务名 → C 报红；
 ④ 把 `server.port` 写成 `"8080"` / 放到**第二个 YAML 文档**里 → 仍能正确读出（D 不报红）；
 ⑤ `server.port` 写成读不出来的形式 → **D 报红**（不许静默省略）。
+⑥ 从 `README.en.md` 的项目结构树里删掉 `erp-logistics-service` 那一行 → **E 报红**；
+⑦ 把 README 的「项目结构」标题整段删掉 → **E 报红**（闸门失明不许静默通过）。
 
 用法：
     python3 scripts/check-doc-port-table.py          # 巡检（有问题 → exit 1）
@@ -173,6 +199,82 @@ def service_ports():
     return out, unreadable
 
 
+def bootable_modules():
+    """有 `SpringApplication.run` 的 `erp-*` 模块 —— 即「真的能启动的服务」。
+
+    📌 **为什么不用「根 pom 里以 `-service` 结尾」当判据**（规则 55：判据要匹配代码实际怎么写）：
+        实测根 pom 的 `*-service` + `erp-gateway` 恰好也是 23 个，但那是**巧合** ——
+        `erp-common` / `erp-llm-common` 名字里没有 `-service`，而它们**不是服务**；
+        反过来将来若出现名字带 `-service` 却没入口的模块，pom 口径会把它算进去。
+        → **以「有没有 SpringApplication.run」为准**，这才是「能不能启动」的事实。
+    """
+    out = set()
+    for d in sorted(os.listdir(REPO_ROOT)):
+        if not (d.startswith("erp-") and os.path.isdir(os.path.join(REPO_ROOT, d))):
+            continue
+        base = os.path.join(REPO_ROOT, d, "src", "main", "java")
+        if not os.path.isdir(base):
+            continue
+        for dirpath, dirnames, filenames in os.walk(base):
+            dirnames[:] = [x for x in dirnames if x not in SKIP_DIRS]
+            for fn in filenames:
+                if not fn.endswith(".java"):
+                    continue
+                try:
+                    s = open(os.path.join(dirpath, fn), encoding="utf-8",
+                             errors="replace").read()
+                except OSError:
+                    continue
+                if "SpringApplication.run" in s:
+                    out.add(d)
+                    break
+    return out
+
+
+# 📌 **E 的两个目标文件 + 各自的「项目结构」标题**。
+#    标题用**宽松匹配**（只要求标题行里出现关键词），因为标题里的 emoji / 措辞
+#    会改（实测本轮就把「AI服务 (v1.5.0+)」改成了「AI 能力模块」）——
+#    判据绑死在 emoji 上 = 下一个人改个 emoji 就假红（规则 99）。
+STRUCTURE_DOCS = (
+    ("README.md", re.compile(r"^#{2,3}\s.*项目结构")),
+    ("README.en.md", re.compile(r"^#{2,3}\s.*Project structure", re.I)),
+)
+
+
+def structure_tree_modules(text, heading_re):
+    """标题之后**第一个**代码块里出现的 `erp-*` 模块名。
+
+    返回 `(模块集合, 错误原因)`；正常时错误原因为 None。
+
+    📌 **「第一个代码块」这个限定是刻意的**：树后面跟着的是端口说明/其它示意代码块，
+    把它们一起算进来会把「正文里提到过」当成「树里列了」（假绿）。
+    """
+    lines = text.splitlines()
+    start = None
+    for i, line in enumerate(lines):
+        if heading_re.match(line.strip()):
+            start = i
+            break
+    if start is None:
+        return None, "找不到「项目结构」标题"
+    fence = None
+    for i in range(start + 1, len(lines)):
+        if lines[i].strip().startswith("```"):
+            fence = i
+            break
+    if fence is None:
+        return None, "标题之后没有代码块"
+    end = None
+    for i in range(fence + 1, len(lines)):
+        if lines[i].strip().startswith("```"):
+            end = i
+            break
+    if end is None:
+        return None, "代码块没有闭合"
+    block = "\n".join(lines[fence:end + 1])
+    return set(re.findall(r"erp-[a-z0-9\-]+", block)), None
+
+
 def doc_files():
     out = []
     for dirpath, dirnames, filenames in os.walk(REPO_ROOT):
@@ -245,6 +347,38 @@ def main() -> int:
         return 1
 
     findings = []
+    # ── E：两份 README 的「项目结构」树必须列全所有可启动服务 ──────────
+    #    📌 **E 独立于 A/B/C/D** —— 那些只认 markdown 表格，对代码块里的树完全失明。
+    bootable = bootable_modules()
+    if not bootable:
+        findings.append(
+            "[E] 全仓找不到任何含 `SpringApplication.run` 的模块"
+            " → 本判据**失明**却会报绿 → 请确认仓库结构没变"
+        )
+    else:
+        for rel, heading_re in STRUCTURE_DOCS:
+            path = os.path.join(REPO_ROOT, rel)
+            if not os.path.exists(path):
+                findings.append("[E] `%s` 不存在 → 英文/中文门面缺失" % rel)
+                continue
+            text = open(path, encoding="utf-8", errors="replace").read()
+            listed, why = structure_tree_modules(text, heading_re)
+            if listed is None:
+                findings.append(
+                    "[E] `%s` 的「项目结构」树**读不出来**（%s）"
+                    " → 本判据对该文件**失明**却会报绿（不许静默通过）" % (rel, why)
+                )
+                continue
+            missing = sorted(bootable - listed)
+            for m in missing:
+                findings.append(
+                    "[E] `%s` 的「项目结构」树里**漏了 `%s`**"
+                    "（实测该模块有 `SpringApplication.run`，是**能启动的服务**）"
+                    " → 访客从入口页看到的项目比实际小"
+                    "\n     ⚠️ 树里已列的服务全都真实存在 → 读的人会以为那就是全部"
+                    "\n     → 缺口越滚越大（规则 33 / 54：逐条断言都成立 ≠ 结论完整）" % (rel, m)
+                )
+
     # 📌 **D：读不出端口的服务 = 闸门对它失明** → 直接报红（不许静默省略，
     #    否则这个服务会从「必须出现在文档里」的视野里**消失**，规则 43 / 55）
     for m in unreadable:
@@ -354,6 +488,14 @@ def main() -> int:
     if verbose:
         print("检查了 %d 个含端口表的文档" % docs_checked)
     print("✅ 文档端口表：%d 个服务的端口与 application.yml 完全一致，且**无遗漏**、**无幽灵服务**（A/B/C）" % len(ports))
+    if verbose:
+        for rel, heading_re in STRUCTURE_DOCS:
+            p = os.path.join(REPO_ROOT, rel)
+            if os.path.exists(p):
+                listed, why = structure_tree_modules(
+                    open(p, encoding="utf-8", errors="replace").read(), heading_re)
+                print("   E `%s`：树里列出 %s / 实测可启动 %d"
+                      % (rel, len(listed) if listed is not None else "?", len(bootable)))
     return 0
 
 

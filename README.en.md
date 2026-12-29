@@ -231,26 +231,53 @@ OmniTradeERP/
 ├── erp-platform-service/       # Marketplace APIs (:8082)
 ├── erp-product-service/        # Products (:8083)
 ├── erp-user-service/           # Users & auth (:8084)
+├── erp-customer-service/       # Customers (:8085)
 ├── erp-inventory-service/      # Inventory (:8094)
 ├── erp-warehouse-service/      # Warehousing (:8092)
 ├── erp-finance-service/        # Finance (:8090)
+├── erp-supplier-service/       # Suppliers & purchase orders (:8099)
+├── erp-tenant-service/         # Multi-tenancy (:8095)
 │
-│ # 🤖 AI services
+│ # 🤖 AI-capable modules (4)
 ├── erp-pricing-service/        # Smart pricing (:8087)
 ├── erp-inventory-prediction-service/   # Forecast (:8088)
 ├── erp-ai-assistant-service/   # AI support + RAG (:8089)
 ├── erp-product-description-service/     # Descriptions (:8091)
+│
+│ # 🚀 Business-intelligence modules (8)
 ├── erp-reporting-service/      # Reporting (:8098)
 ├── erp-purchase-service/       # Smart purchasing (:8093)
 ├── erp-inventory-alert-service/# Inventory alerts (:8086)
 ├── erp-anomaly-detection-service/  # Anomaly detection (:8138)
 ├── erp-product-recommendation-service/  # Recommendations (:8139)
+├── erp-social-commerce-service/  # Influencer / live commerce (:8096)
+├── erp-analytics-service/      # Competitor pricing analytics (:8097)
+├── erp-logistics-service/      # Carrier channels + rate calculation (:8100)
 │
 ├── erp-web/                    # Vue 3 frontend
 ├── database/                   # SQL init scripts
 ├── docker/                     # Docker configs
 └── k8s/                        # Kubernetes manifests
 ```
+
+> 📌 **This tree is measured, not curated**: the repo has **23** modules containing
+> `SpringApplication.run` (plus four non-bootable library/assembly modules —
+> `erp-common` / `erp-llm-common` / `erp-platform-api` / `erp-assembly` — and the `erp-web` frontend).
+> **Six services were missing from this tree** (`erp-customer-service` / `erp-supplier-service` /
+> `erp-tenant-service` / `erp-social-commerce-service` / `erp-analytics-service` / `erp-logistics-service`)
+> — they exist, they build, and they have ports. They are now listed.
+>
+> 📌 **Grouping is by capability, not by version.** The headings used to read
+> `# 🤖 AI services` / `# 🚀 ... (v1.6.0+)`. `git ls-tree -d --name-only v1.5.0` shows
+> `erp-inventory-alert-service` / `erp-social-commerce-service` / `erp-analytics-service`
+> already existed at v1.5.0, so tagging them "v1.6.0+" was wrong. See the release table in
+> `README.md` for the real version history (中文).
+>
+> 🔴 **`erp-logistics-service` does NOT track shipments.** It manages carrier channels
+> (`LogisticsChannel`) and rate cards (`LogisticsRate`); its endpoints are
+> `/logistics/channels` `/calculate` `/recommend` `/rates` `/channel` `/rate` `/health`.
+> There is **no `/track` endpoint anywhere in the repo** — `trackingSupport` is only a boolean
+> attribute on a channel record.
 
 ---
 
