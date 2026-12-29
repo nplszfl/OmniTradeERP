@@ -404,107 +404,135 @@ git checkout -b feature/your-awesome-feature
 
 ## 📝 更新日志
 
-### v2.0.0 (2026-07-22) 💰 智能定价引擎生产级重构
+> 📌 **2026-12-28 更正说明（本节曾整段与真实发版记录不符，现按实测重写）**
+>
+> 本节此前写着一条**从未存在过的版本序列**：`v2.0.0 / v1.9.1 / v1.8.0 / v1.7.0 / 两个 v1.6.0 / v1.5.0 / v1.0.0`。
+> 而仓库的**真实 tag 只有 5 个**：`v1.5.0`（2026-05-08）、`v1.6.0`（2026-11-28）、`v1.7.0`（2026-12-04）、
+> `v1.7.1`（2026-12-19）、`v1.7.2`（2026-12-26）。
+>
+> | 原文 | 实测 |
+> |---|---|
+> | 「### v2.0.0 (2026-07-22)」「v1.9.1」「v1.8.0」 | **这三个版本从未打过 tag、从未发过 Release** —— 它们的正文描述的是 2026-06~07 的**普通 commit**（`82f4ff0` / `c8f4784` / `0e02df7`），不是版本 |
+> | 「### v1.7.0 (2026-06-17)」 | 真实 `v1.7.0` 是 **2026-12-04**；2026-06-17 是选品推荐服务的**上线 commit**（`6b98c7d`），两者毫无关系 |
+> | 「### v1.6.0」**出现两次**（2026-05-29 / 2026-06-03） | 真实 `v1.6.0` 是 **2026-11-28**「开源可及性版」；这两个日期都是**普通 commit** |
+> | 「### v1.5.0 (2026-03-20)」 | 真实 `v1.5.0` 是 **2026-05-08** |
+> | 「v2.0.0」段声称抽取了 `PriceRandomizer` 接口 + `DefaultPriceRandomizer` / `SeededRandomizer` 双实现 | **这三个类在仓库全部历史里从未存在过**（`git log --all --diff-filter=A` 命中 0）；该段声称的常量也不是「提取为 static final」——它们当时就在 `CompetitorScrapeServiceImpl` 里 |
+> | 「v1.8.0」段称 `EmbeddingService` 是「SHA-256 确定性伪向量（384 维）」 | 384 维 SHA-256 确实是**当时**的实现，但 **2026-11-04 已把它换掉**（换成 1024 维字符 n-gram 特征哈希）—— 该实现有**真实的排序缺陷**：实测查询「如何申请退款？」时，一条完全不相关的「美国海外仓仓储费」排到了 +0.6367 的高分位 |
+> | 「v1.0.0 (2026-03-13)：✅ 5大平台对接」 | 当时 `AmazonOrderSync` / `EbayOrderSync` / `LazadaOrderSync` / `ShopeeOrderSync` / `TiktokOrderSync` **五个全是空壳** —— 方法体只有 `// TODO: 调用…API` + `return new ArrayList<>()` / `return null` / `return true`，**没有一行真实 API 调用** |
+> | 「v1.6.0 (2026-06-03)：erp-inventory-alert-service 14 个测试」「63 个新单元测试」 | 按该 commit（`2a2afd8`）实算：inventory-alert **13** 个、五模块合计 **62** 个（11+8+13+7+23） |
+>
+> **为什么必须改**：访客点进 README 看到 `v2.0.0`，再去 Releases 页 → **找不到这个版本**；
+> 看到「5 大平台对接」，再去 `EbayOrderSync` → **是空壳**。
+> 这正是 issue #12 那句「一眼 AI 式生成出来」的**直接依据**。
+> 本次把**版本号**统一改成真实 tag，**日期**统一改成真实 tag 日期，
+> 并在每一条上标注「按该 commit / 该 tag 实算」—— **历史 commit 的描述保留**（它们说的是当时的真话），
+> 只是不再把它们叫成不存在的版本。
+>
+> 📌 **现存问题**：第 82 道闸门 `check-doc-claim-counts.py` **只查数量**（微服务数 / 闸门数 / 测试数），
+> **对版本号与日期完全失明** → 这类「文档里的版本序列与真实 tag 不符」**没有任何机器兜底**。
+> （已如实记入 [`GROWTH-PLAN.md`](GROWTH-PLAN.md) 的「已知诚实残留」。）
 
-erp-pricing-service 从 v1.5.0 硬编码模拟升级到 v2.0.0 真实数据驱动 + 完整单元测试覆盖。
+### 真实发版记录（`git tag` 实测，5 个）
 
-- ✨ **竞品分析真实化**
-  - 移除 `PricingServiceImpl.analyzeCompetitors` 硬编码竞品价格 (固定 130-180 区间)
-  - 改用 `CompetitorScrapeService.getCompetitorPriceStats` 真实拉取竞品统计
-- ✨ **季节性因子动态化**
-  - 移除固定 +2% 返回值
-  - 基于当前月份动态计算（春季 3-5 月 +2%, 黑五 11-12 月 +5%, 其他 0%）
-- ✨ **市场调整钳制**
-  - `adjustPriceByMarket` 新增最大涨跌幅钳制（最多涨 15%, 最多降 10%）
-  - 避免极端行情下剧烈调价，保护品牌价值
-- 🐛 **Bug 修复**
-  - `batchCalculateOptimalPrice` NPE - null/empty 入参安全返回
-  - `CompetitorScrapeServiceImpl.getCompetitorPriceStats` - 增加 null price 跳过保护
-  - `batchScrape` 部分失败容错 - 单产品失败不影响整批
-- 🏗️ **架构改进**
-  - `PricingServiceImpl` 构造器注入 `CompetitorScrapeService`
-  - 抽取 `PriceRandomizer` 接口 + `DefaultPriceRandomizer` / `SeededRandomizer` 双实现
-  - `generateMockCompetitor` 改为 protected，支持子类定制
-  - 常量提取为 static final: `PRICE_MIN/MAX`, `RATING_MIN/MAX`, `REVIEW_MIN/MAX`, `SALES_MIN/MAX`
-- 🧪 **60/60 测试通过**（新增 45 个）
-  - `PricingServiceImplTest` 22 个：全分支覆盖 + 边界 + 异常
-  - `CompetitorScrapeServiceImplTest` 17 个：统计算法 + SeededRandomizer 确定性
-  - `PricingControllerTest` 6 个：纯 Mockito 单测，避开 @WebMvcTest + Nacos 上下文
+| 版本 | 日期 | 一句话 | Release 页 |
+|---|---|---|---|
+| **v1.7.2** | 2026-12-26 | **第一个包含网关全局 JWT 鉴权的 Release** —— v1.7.1 的网关是零鉴权 | [📦 v1.7.2](https://github.com/nplszfl/OmniTradeERP/releases/tag/v1.7.2) |
+| **v1.7.1** | 2026-12-19 | 修掉租户服务 `anyRequest().permitAll()` —— 整个服务对公网全开 | [📦 v1.7.1](https://github.com/nplszfl/OmniTradeERP/releases/tag/v1.7.1) |
+| **v1.7.0** | 2026-12-04 | 把 CI 修绿 + 让数据真的落库（inventory_turnover 写路径） | [📦 v1.7.0](https://github.com/nplszfl/OmniTradeERP/releases/tag/v1.7.0) |
+| **v1.6.0** | 2026-11-28 | 开源可及性版：LICENSE + 英文 README + Issue/PR 模板 + 当时 81 道闸门 | [📦 v1.6.0](https://github.com/nplszfl/OmniTradeERP/releases/tag/v1.6.0) |
+| **v1.5.0** | 2026-05-08 | AI 智能运营正式版（定价 / 库存预测 / AI 客服 / 商品描述） | [📦 v1.5.0](https://github.com/nplszfl/OmniTradeERP/releases/tag/v1.5.0) |
 
-### v1.9.1 (2026-07-22) ✅ FeedbackController 单元测试补全
+> 📌 **v1.5.0 与 v1.6.0 之间隔了 6 个半月（259 个 commit）** —— 发版节奏曾断过，
+> 机制性原因（`release.yml` 用错 `$GITHUB_OUTPUT` 语法 + 已归档的 action）已修，现由第 90 道闸门守住。
+> 详见 [v1.6.0 Release 页](https://github.com/nplszfl/OmniTradeERP/releases/tag/v1.6.0)。
 
-- ✨ **RecommendFeedback + RecommendWeightSnapshot 实体**
-  - 反馈数据持久化（采纳/转化/复购/评分）
-  - 权重快照留痕，可回溯任意时刻的调优结果
-- ✨ **WeightTuner 自适应权重调优器**
-  - 皮尔逊相关系数：维度评分 vs 实际 accuracy 的相关性
-  - 梯度式更新 `LEARNING_RATE = 0.08`
-  - 钳制范围 `[0.05, 0.50]` + 归一化总和 = 1.0
-  - 样本 ≥ 5 自动触发，无样本走兜底默认权重
-- ✨ **FeedbackService + FeedbackController**（5 个 REST 端点）
-  - `POST /api/v1/feedback` 提交反馈
-  - 统计接口（采纳率、转化率、效果趋势）
-  - 权重快照查询与回滚
-- ✨ **ScoringEngine 支持动态权重切换**（DTO 注入，无需重启）
-- ✅ V2 migration：`recommend_feedback` + `recommend_weight_snapshot` 两张表
-- 🧪 **55/55 测试通过**（新增 33 个：FeedbackService 9 / WeightTuner 12 / Controller 12）
+### 未发版的开发里程碑（**不是版本，是 commit**）
 
-### v1.8.0 (2026-06-25) 🧠 RAG 知识库生产级重构
+> 📌 以下四条**从未打过 tag**。保留是因为它们描述的是**当时真实发生过的开发工作**；
+> 版本号与日期已按该 commit 实算改正，测试数按**该 commit 当时的仓库**实算（不是今天的数字）。
 
-- ✨ **RAG 从内存玩具升级为生产级架构**
-  - JPA 持久化 `KnowledgeDocument`（title/content/embedding/active/时间戳）
-  - `EmbeddingService` SHA-256 确定性伪向量（384 维 L2 归一化）
-  - `VectorSearchService` 余弦相似度 + topK + 阈值过滤
-  - `RAGService` 入库自动算 embedding + retrieve + answer
-- ✨ **KnowledgeController**（6 个 REST 端点：增删改查 + 检索 + 统计）
-- ✨ **3 个 DTO**（RetrievalResult / RAGAnswer / KnowledgeStats）
-- 🧪 **48/48 测试通过**（新增 29 个：Embedding 8 / VectorSearch 10 / RAG 11）
+#### 2026-07-22 · `82f4ff0` — 定价服务从硬编码竞品价改为读库
 
-### v1.7.0 (2026-06-17) 🎯 AI 智能选品推荐服务
+- ✨ `PricingServiceImpl.analyzeCompetitors` 不再返回固定 130–180 区间的假竞品价，改成调
+  `CompetitorScrapeService.getCompetitorPriceStats` 读**已落库**的竞品统计
+- ✨ `getSeasonalFactor` 从固定 `+2%` 改成按月份算（春季 3–5 月 `+2%`、黑五 11–12 月 `+5%`、其他 `0`）
+- ✨ `adjustPriceByMarket` 加涨跌幅钳制：最多涨 `15%`（`MAX_PRICE_INCREASE`）、最多降 `10%`（`MAX_PRICE_DECREASE`）
+- 🐛 `batchCalculateOptimalPrice` 对 null / 空集合安全返回空 list
+- 🐛 `getCompetitorPriceStats` 均价分母从「全部条数」改成「有效价格条数」——
+  原先有 `price` 为 null 的记录被跳过，分母却没减 → **均价被算低**
+- 🐛 `batchScrape` 单产品失败不再中断整批（全失败才抛 `BizException`）
+- 🧪 该 commit 当时 `erp-pricing-service` 共 **60** 个 `@Test` / 5 个测试文件
+  （`PricingServiceImplTest` 22 / `CompetitorScrapeServiceImplTest` 17 / `DynamicPricingServiceImplTest` 14 / `PricingControllerTest` 6 / `PriceHistoryServiceImplTest` 1）
+- 🔴 **原文此段声称的 `PriceRandomizer` 接口 + `DefaultPriceRandomizer` / `SeededRandomizer` 双实现**
+  **在仓库全部历史里从未存在过**（`git log --all --diff-filter=A` 命中 0）→ 已删除该说法，不做「架构改进」式包装。
+  同理，「常量提取为 static final」也是不成立的描述 —— `PRICE_MIN` / `PRICE_MAX_EXCLUSIVE` 等
+  当时就在 `CompetitorScrapeServiceImpl` 里，不是这次提取的。
 
-- ✨ **erp-product-recommendation-service 微服务上线（:8139）**
-  - `ScoringEngine` 5 维度加权评分：需求 0.30 + 趋势 0.20 + 利润 0.20 + 竞争 0.15 + 质量 0.15
-  - `STRONG_BUY / BUY / HOLD / SKIP` 四级推荐
-  - 季节性加成：trend>0 + seasonality≥0.7 时趋势分 ×1.15
-  - 风险评估：高/中/低 三档 + 风险因素清单
-- ✨ **Controller**（推荐接口 + 反馈接收 + 统计查询）
-- 🧪 **22/22 测试通过**
+#### 2026-07-22 · `c8f4784` — 选品推荐补 `FeedbackController` 单元测试
 
-### v1.6.0 (2026-05-29) 🚀 智能商业服务版本
+- 🧪 该 commit 当时 `erp-product-recommendation-service` 共 **62** 个 `@Test` / 5 个测试文件
+  （`FeedbackControllerTest` 7 / `ScoringEngineTest` 17 / `WeightTunerTest` 17 / `FeedbackServiceTest` 11 / `ProductRecommendationServiceTest` 10）
+- ✅ `RecommendFeedback` + `RecommendWeightSnapshot` 两个实体 + Repository 已落地，
+  对应 `recommend_feedback` / `recommend_weight_snapshot` 两张表（`database/product-recommendation-service.sql`）
+- ✅ `FeedbackController` **5** 个 REST 端点（提交反馈 / 统计 / 权重快照查询与回滚）
+- 🔴 **原文「样本 ≥ 5 自动触发」不成立** —— `WeightTuner` 的判据是 `size() < 2`（样本不足 2 条直接走兜底默认权重）
 
-- ✨ 智能报表服务 - 日报/周报/月报、Excel导出
-- ✨ 智能采购建议 - 采购预测、供应商比价、采购计划
-- ✨ 库存预警增强 - 滞销商品检测、低库存预警
-- ✅ 3个新微服务上线
+#### 2026-07-11 · `5bfba52` — 选品推荐加反馈闭环 + 自适应权重
 
-### v1.6.0 (2026-06-03) 🤖 AI订单异常检测 + 测试覆盖增强
+- ✨ `WeightTuner`：对每个维度分数与 `accuracy_score` 算皮尔逊相关系数，
+  梯度式更新 `LEARNING_RATE = 0.08`，权重钳制到 `[0.05, 0.50]` 并归一化到总和 1.0
+- ✨ `ScoringEngine` 支持 `setWeights()` 动态切换权重（无需重启）
+- 🧪 该 commit 当时该模块共 **55** 个 `@Test` / 4 个测试文件
+  （原文写的「55/55 测试通过」**数字属实**，但「新增 33 个：FeedbackService 9 / WeightTuner 12 / Controller 12」
+  与实算不符：实为 `ScoringEngineTest` 17 / `WeightTunerTest` 17 / `FeedbackServiceTest` 11 / `ProductRecommendationServiceTest` 10）
 
-- ✨ **AI订单异常检测服务** - 规则引擎 + AI 评分双层融合
-  - 8 条核心规则（新客户大额、地址不一致、高风险国家、支付异常、优惠券滥用等）
-  - 10 维特征工程（客户行为/订单/地理/行为模式加权评分）
-  - 4 级风险等级 + 4 种处置建议（ALLOW/REVIEW/HOLD/REJECT）
-  - 单订单 + 批量检测 API
-- ✨ **测试覆盖大幅提升** - 4 个零测试模块补齐
-  - erp-customer-service: 11 个测试
-  - erp-supplier-service: 8 个测试
-  - erp-inventory-alert-service: 14 个测试
-  - erp-platform-service: 7 个测试（Amazon SP-API 签名验证）
-  - AI 异常检测: 23 个测试
-- ✅ 63 个新单元测试 100% 通过
+#### 2026-06-25 · `0e02df7` — AI 客服知识库从内存改为 JPA 落库
 
-### v1.5.0 (2026-03-20) 🔥 AI智能运营版本
+- ✨ `KnowledgeDocument` 用 JPA 持久化（`@Entity` / `@Table(name = "knowledge_document")`）
+- ✨ `VectorSearchService` 余弦相似度 + topK + 阈值过滤；`RAGService` 入库自动算 embedding
+- ✨ `KnowledgeController` **6** 个 REST 端点；`RetrievalResult` / `RAGAnswer` / `KnowledgeStats` 三个 DTO
+- 🧪 该 commit 当时 `erp-ai-assistant-service` 共 **48** 个 `@Test` / 4 个测试文件
+  （`EmbeddingServiceTest` 8 / `RAGServiceTest` 11 / `VectorSearchServiceTest` 10 / `AIAssistantServiceImplTest` 19）
+- 🔴 **原文称 `EmbeddingService` 是「SHA-256 确定性伪向量（384 维 L2 归一化）」——当时属实，但该实现已被推翻**：
+  384 维 SHA-256 产出的是**纯随机向量**，实测查询「如何申请退款？」时，
+  完全不相关的「美国海外仓仓储费怎么算？」排到 **+0.6367** 的高分位。
+  → **2026-11-04 已换成 1024 维字符 n-gram 特征哈希**（有排序能力）。
+  📌 **今天仍是「词形匹配」，不是「语义检索」** —— 代码注释自己写着
+  「不要把它叫向量语义检索」；「退货」vs「退款」这种同义不同词的仍需同义词表补。
 
-- ✨ 智能定价服务 - 竞品分析 + 动态调价
-- ✨ 库存预测服务 - 启发式趋势预测 + 补货建议
-- ✨ AI客服助手 - RAG + 多语言
-- ✨ 产品描述生成 - SEO + 多平台模板
-- ✅ 70+ 单元测试覆盖
+#### 2026-06-17 · `6b98c7d` — 选品推荐服务上线（`:8139`）
 
-### v1.0.0 (2026-03-13)
+- ✨ `ScoringEngine` 5 维度加权：需求 `0.30` + 趋势 `0.20` + 利润 `0.20` + 竞争 `0.15` + 质量 `0.15`
+- ✨ `STRONG_BUY / BUY / HOLD / SKIP` 四级推荐（≥75 / ≥60 / ≥40 / <40）
+- ✨ 季节性加成：`trend > 0` 且 `seasonality ≥ 0.7` 时趋势分 `×1.15`
+- 🧪 该 commit 当时该模块共 **22** 个 `@Test` / 2 个测试文件（`ScoringEngineTest` 12 / `ProductRecommendationServiceTest` 10）
 
-- ✅ 8个微服务
-- ✅ 5大平台对接
-- ✅ 完整前端
+#### 2026-06-03 · `2a2afd8` — 订单异常检测服务 + 补齐零测试模块
+
+- ✨ `erp-anomaly-detection-service`：规则引擎 + 评分双层融合，4 级风险等级 + 4 种处置建议（`ALLOW / REVIEW / HOLD / REJECT`）
+- 🧪 补齐 4 个此前零测试的模块，**按该 commit 实算**：
+  `erp-customer-service` **11** / `erp-supplier-service` **8** / `erp-inventory-alert-service` **13** /
+  `erp-platform-service` **7** / `erp-anomaly-detection-service` **23** → 合计 **62** 个
+  （原文写「inventory-alert 14 个」「63 个新单元测试」，两处各差 1）
+- 🔴 **原文「erp-platform-service: 7 个测试（Amazon SP-API 签名验证）」里的括号说明不成立** ——
+  该 commit 当时 `AmazonOrderSync` 仍是空壳（`// TODO: 调用亚马逊SP-API` + `return new ArrayList<>()`），
+  没有签名验证可测。
+
+#### 2026-05-29 · `74b7f74` — 智能报表 / 采购建议 / 库存预警
+
+- ✨ `erp-reporting-service`（日报/周报/月报 + Excel 导出）、`erp-purchase-service`（采购预测 / 供应商比价 / 采购计划）、
+  `erp-inventory-alert-service`（滞销检测 / 低库存预警）三个模块落地
+- ✅ 实测该 commit 时这三个模块的 `src/main` 分别有 17 / 16 / 19 个 `.java` 文件
+
+#### 2026-03-13 · `6bbcf0b` — 仓库初始化（**不是「v1.0.0」**）
+
+- ✅ 根 pom 当时 **8** 个服务模块（`erp-gateway` + 7 个 `*-service`）—— 原文「8个微服务」**属实**
+- ✅ 前端 `erp-web` **12** 个 `.vue`（含 Dashboard / Login / 订单 / 商品 / 库存 / 仓库 / 财务 / 平台 / 用户）—— 原文「完整前端」基本属实（是骨架，非成品）
+- 🔴 **原文「✅ 5大平台对接」是谎报** —— 当时 5 个 `*OrderSync`（Amazon / eBay / Lazada / Shopee / TikTok）
+  **方法体全是空壳**：`// TODO: 调用…API` + `return new ArrayList<>()` / `return null` / `return true`，
+  **没有一行真实 API 调用**。今天真正接了订单同步的只有 **Amazon + Shopee 2 家**
+  （`EbayOrderSync` / `LazadaOrderSync` / `TiktokOrderSync` 至今是 `throw notImplemented`）——
+  这条已由第 88 道闸门 `check-platform-claims.py` 按「列归属」守住。
 
 ---
 
