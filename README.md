@@ -295,10 +295,25 @@ echo "JWT_SECRET=$(openssl rand -base64 32)" >> .env
 docker-compose -f docker-compose.minimal.yml up -d
 
 # 访问
-# 前端：http://localhost
 # 后端API：http://localhost:8080
 # Nacos：http://localhost:8848 (nacos/nacos)
 ```
+
+> 📌 **这一档不含前端**（实测 `docker-compose.minimal.yml` 的 7 个服务是
+> `mysql / redis / nacos / gateway / user / product / order`，**没有任何 web / nginx 容器**）。
+> 想要浏览器里点开看界面 → 用 `docker-compose.yml`（含 `frontend` + `nginx`，实测 30 个服务）；
+> 只想验证后端链路 → 这一档够用。
+>
+> 📌 **用 `docker-compose.yml` 时访问 `http://localhost`（nginx 是唯一入口）**（2026-12-31 修）：
+> 此前 `frontend` 与 `nginx` **都**映射宿主 `80` 端口 → `docker compose up -d` 直接失败
+> （`bind: address already in use`，**整份 compose 一起不来**）。
+> 现已把 `frontend` 改成只 `expose`（不占宿主端口），对外入口只有 nginx 的 `80/443`。
+> 前端仍由 nginx 经容器网络反代（`upstream frontend { server frontend:80; }`）。
+>
+> 📌 **演示账号 `admin` / `admin123` 在这一档可用**（2026-12-30 修）：
+> 此前这一档的 MySQL **只挂 `init.sql`、没挂 `seed-data.sql`** → 全新机器跑完
+> 账号表是空的，**照这段做的人登不进去**。现已挂上 `zz-seed-data.sql`，
+> 全新容器实测 `t_user=7`（含 `admin`）/ `t_role=5` / `t_permission=31` / `t_product=10` / `t_order=30`，initdb 零报错。
 
 ### 方式2：Kubernetes 生产部署
 

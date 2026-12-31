@@ -1097,8 +1097,20 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: erp-frontend
-    ports:
-      - "80:80"
+    # 📌 **只用 `expose`，不映射宿主端口**（2026-12-31 实测修）：
+    #    🔴 原先这里写的是 `ports: - "80:80"`，而下面的 `nginx` **也**映射宿主 80
+    #    → `docker compose up -d` 直接失败：
+    #       `Error response from daemon: ports are not available: exposing port
+    #        TCP 0.0.0.0:80 -> 127.0.0.1:0: listen tcp 0.0.0.0:80: bind: address already in use`
+    #    → **整份 `docker-compose.yml` 一起不来**（不是「前端起不来」），而两份 README 都把它
+    #       写成「想要浏览器里点开看界面 → 用这一档」。
+    #    ✅ `expose: 80` 只声明容器端口，不占宿主端口：
+    #       `nginx.conf` 的 `upstream frontend { server frontend:80; }` 走**容器网络**照样通
+    #       （实测：改后 `docker compose up -d` EXIT=0，两个容器都 running）。
+    #    📌 **对外入口只有 nginx 的 80/443** —— 见 `nginx/README.md`「所有外部请求通过 Nginx 的 80/443 端口」。
+    #       想直连前端调试 → `docker compose exec nginx ...` 或临时加回映射（此时必须先停 nginx）。
+    expose:
+      - "80"
     depends_on:
       gateway:
         condition: service_healthy

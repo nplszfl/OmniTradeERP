@@ -5,7 +5,8 @@
 1. application.yml 里的 server.port 全局唯一
 2. docker-compose*.yml：
    - 每个应用服务的宿主端口 == 容器端口 == 该服务 application.yml 的 server.port
-   - 同一份 compose 内宿主端口不重复
+   - 同一份 compose 内宿主端口不重复（**对全部服务判**，含 frontend / nginx / mysql 等
+     非 Maven 服务 —— 2026-12-31 修：此前只判有 Maven 模块的服务，对非 Maven 服务完全失明）
    - healthcheck 里的 localhost:<port> == 服务端口
    - build.args.MODULE 指向真实存在的模块目录，build.dockerfile 指向真实存在的文件
 3. k8s/*.yaml：containerPort / 探针端口 / Service port+targetPort 全部等于服务端口
@@ -158,6 +159,39 @@ def check_compose(ports):
                 continue
         services = (doc or {}).get("services") or {}
         host_ports = {}
+        # 📌 **宿主端口重复必须对「全部服务」判，不能只对有 Maven 模块的服务判**（2026-12-31 实测）：
+        #    下面 `if module is None: continue` 会**在统计端口之前**跳过 frontend / nginx / mysql /
+        #    redis / nacos 等非 Maven 服务 → 它们的宿主端口**从来不进 `host_ports`**。
+        #    🔴 **实测后果**：`docker-compose.yml` 的 `frontend` 与 `nginx` **都**映射宿主 `80`，
+        #    而本闸门**全绿** —— docstring 第 8 行承诺的「同一份 compose 内宿主端口不重复」
+        #    对非 Maven 服务**完全失明**。而两份 README 都把这一档写成「想要浏览器界面就用它」。
+        #    → 真实后果是 `docker compose up -d` 直接失败：
+        #      `ports are not available: ... listen tcp 0.0.0.0:80: bind: address already in use`
+        #      （**整份 compose 一起不来**，不是「前端起不来」）。
+        #    ✅ 修法：先单独扫一遍**全部**服务的宿主端口查重复（不依赖 SERVICE_MODULE），
+        #      再走原来那段「Maven 服务端口 == application.yml」的判据。
+        #    📌 **两个映射同时成立才判**（规则 99：宁可漏报不要误报）：
+        #      ① 两者都在**同一份** compose 里；② 都是**数字宿主端口**（`"80:80"` 这种形态）。
+        #      → `expose:`（只声明容器端口）**不会**进这张表，**不会**被误判成冲突
+        #        （frontend 改成 `expose: 80` 之后，nginx 仍是唯一映射 80 的服务 → 绿）。
+        #    📌 **不改 `host_ports` 的语义**：Maven 服务那段仍用它查「自己人之间」的重复，
+        #      这里另开一张表，避免两套判据互相污染。
+        all_host_ports = {}
+        for svc, cfg in services.items():
+            for mapping in ((cfg or {}).get("ports") or []):
+                if not isinstance(mapping, str) or ":" not in mapping:
+                    continue
+                host = mapping.partition(":")[0]
+                if not host.isdigit():
+                    continue
+                if int(host) in all_host_ports:
+                    err(
+                        f"[{name}] 宿主端口 {host} 重复：{all_host_ports[int(host)]} 与 {svc}"
+                        f" → `docker compose up` 会失败"
+                        f"（bind: address already in use），**整份 {name} 一起不来**"
+                    )
+                else:
+                    all_host_ports[int(host)] = svc
         for svc, cfg in services.items():
             cfg = cfg or {}
             module = SERVICE_MODULE.get(svc)

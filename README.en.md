@@ -202,10 +202,26 @@ echo "JWT_SECRET=$(openssl rand -base64 32)" >> .env
 docker-compose -f docker-compose.minimal.yml up -d
 
 # Access
-# Frontend : http://localhost
 # Backend  : http://localhost:8080
 # Nacos    : http://localhost:8848  (nacos / nacos)
 ```
+
+> 📌 **This profile ships no frontend** (measured: `docker-compose.minimal.yml` has 7 services —
+> `mysql / redis / nacos / gateway / user / product / order`, and **no web / nginx container**).
+> Want to click around in a browser → use `docker-compose.yml` (has `frontend` + `nginx`, 30 services).
+> Just verifying the backend chain → this profile is enough.
+>
+> 📌 **With `docker-compose.yml`, browse `http://localhost` — nginx is the only entry point** (fixed 2026-12-31):
+> `frontend` and `nginx` both used to publish host port `80` → `docker compose up -d` failed outright
+> (`bind: address already in use` — the **whole** compose file refused to start, not just the frontend).
+> `frontend` now only `expose`s its port (no host binding); nginx keeps `80/443` and still reverse-proxies
+> the frontend over the container network (`upstream frontend { server frontend:80; }`).
+>
+> 📌 **The demo account `admin` / `admin123` now works in this profile** (fixed 2026-12-30):
+> its MySQL used to mount **only `init.sql`, not `seed-data.sql`** → on a fresh machine the
+> account table was empty and **anyone following these steps could not log in**.
+> `zz-seed-data.sql` is now mounted; a fresh container measures `t_user=7` (incl. `admin`) /
+> `t_role=5` / `t_permission=31` / `t_product=10` / `t_order=30`, with zero initdb errors.
 
 ### Option 2: Kubernetes
 
@@ -217,8 +233,16 @@ chmod +x smart-deploy.sh && ./smart-deploy.sh
 
 ```bash
 mvn clean install -DskipTests
-mvn spring-boot:run -pl erp-web
+# start the backend jars you need (they expect MySQL / Redis / Nacos to be up — see Option 1)
+
+# frontend is a plain Vite app — it is NOT a Maven module
+cd erp-web && npm install && npm run dev     # dev server on :3000, proxies /api → :8080
 ```
+
+> 📌 **This section used to say `mvn spring-boot:run -pl erp-web`** — that command cannot
+> work: `erp-web` has **no `pom.xml`** and is **not one of the 27 modules** in the root
+> reactor, so Maven aborts with `Could not find the selected project in the reactor: erp-web`
+> (measured 2026-12-30). The frontend is built by npm/Vite, not Maven.
 
 ---
 

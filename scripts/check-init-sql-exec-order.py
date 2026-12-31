@@ -37,6 +37,17 @@
 | **C** | 种子脚本必须挂成 `zz-` 前缀 | 防御性约定：靠后 = 靠后的那份数据活下来 |
 | **D** | 同一张表若被「**种子文件**」和「**非种子文件**」同时播种 → **种子文件必须排在非种子文件之后** | **真丢数据**：非种子文件会 `DROP TABLE` 重建 → 排在它后面的种子**插完就被吃掉** |
 | **B'** | 种子插入的表，之后被 `DROP TABLE` 且**没有更晚的种子文件补种同一张表** | 种子白插 |
+| **E** | **README（中文/英文）里当作启动命令推荐**的 `docker-compose*.yml`，若它挂载了 initdb 脚本，则**必须挂载至少一个种子脚本** | 「照 README 启动 → 库是空的 → 登不进去」（2026-12-30 实测踩到） |
+
+⚠️ **E 为什么只在「README 推荐」这一档判**（规则 99：宁可漏报不要误报）：
+实测 9 个 compose 里只有 3 个挂种子（`minimal` / `docker-compose.yml` / `audit`）。
+`lite`（只有基础设施）、`ssl`（只有 certbot+nginx）、`mini`（连 initdb 都不挂）**本来就该没有种子**，
+泛扫「所有 compose 都必须挂种子」= **必然假红**。
+→ 所以 E 的判据是「**README 把它写成了 `up` 启动命令**」+「**它挂载了建表脚本**」两者同时成立，
+   缺一条都不判。
+
+📌 **E 判「挂载了没有」，不判「种子内容对不对」** —— 后者是 B/C/D 的活。
+E 也**不联网**（规则 99）：它只读 README 文本 + compose 文件。
 
 ⚠️ **B 的写法踩过一次坑（规则 99：假阳性会逼人放松闸门）**：
 最初写成「**每一个**创建方都必须排在种子之前」→ 但**同一张表可能被多个文件创建**
@@ -44,7 +55,8 @@
 → 正确写法：「**存在至少一个**更早的创建方即可」。
 
 📌 **反向验证**（规则 40 / 75，注入真实的原始形态）：
-把 `zz-seed-data.sql` 的挂载名改回 `seed-data.sql` → 本闸门必须 exit 1（D 报出那几张表）。
+把 `zz-seed-data.sql` 的挂载名改回 `seed-data.sql` → 本闸门必须 exit 1（D 报出那几张表）；
+把 `docker-compose.minimal.yml` 的种子挂载整行删掉 → 本闸门必须 exit 1（E 报出 minimal）。
 
 用法：
     python3 scripts/check-init-sql-exec-order.py          # 巡检（有问题 → exit 1）
@@ -142,6 +154,49 @@ def is_seed(dst):
     return "seed" in dst.lower()
 
 
+# ── 判据 E：README 推荐启动的 compose 必须挂种子 ──────────────────────────
+# 📌 **为什么要有 E**（2026-12-30 实测）：
+#    `docker-compose.minimal.yml` 是两份 README 都标了「推荐 ⭐ / recommended ⭐」的启动路径，
+#    但它的 MySQL **只挂 `init.sql`、没挂 `seed-data.sql`** →
+#    全新数据目录跑完 `t_user` / `t_role` / `t_permission` / `t_product` / `t_order` **全部 0 行**，
+#    而 README 首屏写着「演示账号 admin / admin123」→ **照 README 走的人登不进去**。
+#
+# 📌 **判据的两个前提必须同时成立**（缺一条就不判，规则 99）：
+#    ① README 里**真的把它写成了 `up` 启动命令**（不是随便提到一句）
+#    ② 该 compose **挂载了 initdb 建表脚本**（连表都不建的编排不需要种子）
+#    → `lite`（只有基础设施）/ `ssl`（certbot+nginx）/ `mini`（不挂 initdb）
+#      **本来就该没有种子** → 泛扫「所有 compose 必须挂种子」= 必然假红。
+README_FILES = ("README.md", "README.en.md")
+# `docker-compose -f xxx.yml up -d` / `docker compose -f xxx.yml up`
+README_UP_RE = re.compile(
+    r"docker(?:-| )compose\s+(?:[^\n]*?\s)?-f\s+`?(?P<file>[\w\-.]*compose[\w\-.]*\.(?:yml|yaml))`?"
+    r"[^\n]*?\bup\b",
+    re.I,
+)
+
+
+def readme_recommended_compose():
+    """README（中/英）里作为 `up` 启动命令出现过的 compose 文件名集合。"""
+    out = set()
+    for fn in README_FILES:
+        path = os.path.join(REPO_ROOT, fn)
+        if not os.path.exists(path):
+            continue
+        text = open(path, encoding="utf-8", errors="replace").read()
+        for m in README_UP_RE.finditer(text):
+            out.add(m.group("file"))
+    return out
+
+
+def mounts_of(compose_name):
+    """某个 compose 文件挂载的 initdb (源, 目标名) 列表。"""
+    path = os.path.join(REPO_ROOT, compose_name)
+    if not os.path.exists(path):
+        return []
+    text = open(path, encoding="utf-8", errors="replace").read()
+    return [(m.group("src"), m.group("dst")) for m in MOUNT_RE.finditer(text)]
+
+
 def main() -> int:
     verbose = "--verbose" in sys.argv
     mounts = collect_mounts()
@@ -221,6 +276,25 @@ def main() -> int:
             findings.append(
                 f"[C] 种子 {dst}（源：{', '.join(srcs)}）**没有 `zz-` 前缀** → "
                 f"按字母序排在第 {pos[dst]+1} 位 → 排在它后面的播种文件一旦 DROP 重建就会吃掉它的数据"
+            )
+
+    # ── E：README 推荐启动的 compose 必须挂种子 ──────────────────────────
+    # 📌 **按「单个 compose 文件」判，不用上面那份跨文件合并的 mounts** ——
+    #    `collect_mounts()` 是把 9 个 compose 的挂载**按目标名归并**成一张表的
+    #    （A/B/C/D 需要「所有可能的创建方」），而 E 问的是「**这一份**编排里有没有种子」。
+    #    用合并表判 E = 「别的 compose 挂了就算它挂了」→ 静默假绿。
+    for cfile in sorted(readme_recommended_compose()):
+        per_file = mounts_of(cfile)
+        if not per_file:
+            # 文件不存在 / 不挂 initdb → 交给 check-doc-references 与判据 ①② 的前提，E 不判
+            continue
+        has_seed = any(is_seed(dst) for _, dst in per_file)
+        if not has_seed:
+            findings.append(
+                f"[E] README 把 `{cfile}` 写成了 `up` 启动命令，但它挂载的 "
+                f"{len(per_file)} 个 initdb 脚本里**没有任何种子** → "
+                f"全新数据目录跑完账号/角色/权限/商品/订单表**全是空的** → "
+                f"**照 README 走的人登不进去**（README 首屏却写着演示账号 admin/admin123）"
             )
 
     if findings:

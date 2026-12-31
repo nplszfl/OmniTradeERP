@@ -14,6 +14,15 @@ services:
     volumes:
       - mysql-minimal-data:/var/lib/mysql
       - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      # 📌 **种子数据必须挂成 `zz-` 前缀**（规则 61 / 第 71 道闸门判据 C）：
+      #    docker-entrypoint 按**目标文件名字母序**执行 initdb.d，`init.sql` 排第 1、
+      #    `zz-seed-data.sql` 排第 2 → 表先建好、种子再插。
+      #    🔴 **2026-12-30 实测：这一行原本不存在** → 全新数据目录跑完
+      #    `t_user` / `t_role` / `t_permission` / `t_product` / `t_order` **全部 0 行**，
+      #    而 README 首屏写着「演示账号 admin / admin123」→ **照 README 走的人登不进去**。
+      #    ✅ 挂上后实测（全新 mysql:8.0 容器）：t_user=7（admin 在内）/ t_role=5 /
+      #       t_permission=31 / t_product=10 / t_order=30，initdb 全程 **0 条 ERROR**。
+      - ./database/seed-data.sql:/docker-entrypoint-initdb.d/zz-seed-data.sql:ro
     networks:
       - erp-minimal-network
     healthcheck:
