@@ -191,9 +191,20 @@ that someone else can run is worth ten paragraphs of description.
 
 ## 🔐 Reporting a security vulnerability
 
-**Do not open a public issue.** Follow the disclosure process in
-[安全策略（中文）](docs/SECURITY.md) (Chinese) — that document also lists the
-**known, unfixed residual risks**, which is useful context before you report anything.
+**Do not open a public issue.**
+
+- ✅ **Preferred: GitHub Private Vulnerability Reporting** — repository **Security** tab →
+  **Report a vulnerability** (enabled 2027-01-01; only the maintainer sees it, so an
+  unpatched issue never becomes public).
+- 📖 Process and credit policy: [安全策略 · 报告流程（中文）](docs/SECURITY.md), section 七.
+  A short **bilingual** version is at the repository root: [SECURITY.md (English + 中文)](SECURITY.md).
+- ⚠️ The **known, unfixed residual risks** are listed honestly in section 六 of that
+  document — worth reading before you report, it saves both of us time.
+
+> 📌 This section used to say "follow the disclosure process in `docs/SECURITY.md`",
+> but that document **had no reporting process at all** (verified 2027-01-01) — the
+> pointer led nowhere, which is why a security researcher had to open a public issue
+> just to ask for a channel (issue #20). Fixed in both directions.
 
 ---
 

@@ -50,7 +50,13 @@
 
 ## 🔐 安全问题
 
-发现漏洞？请**不要**直接开公开 issue —— 见 [docs/SECURITY.md](docs/SECURITY.md) 的报告流程。
+发现漏洞？请**不要**直接开公开 issue。
+
+- ✅ **首选：GitHub 私有漏洞报告** —— 仓库 **Security** 标签页 → **Report a vulnerability**
+  （2027-01-01 已开启；只有维护者能看到，未修复的漏洞不会出现在公开页面）
+- 📖 流程与署名规则见 [docs/SECURITY.md](docs/SECURITY.md) **第七节「如何报告漏洞」**；
+  对外那份双语简版在根目录 [SECURITY.md](SECURITY.md)。
+- ⚠️ **已知且未修复的残余风险**如实列在 [docs/SECURITY.md](docs/SECURITY.md) 第六节 —— 报告前先看一眼。
 
 ## 🛠️ 拉取代码
 
