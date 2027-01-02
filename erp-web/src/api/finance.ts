@@ -182,3 +182,141 @@ export const financeCategoryApi = {
   deleteCategory: (id: string) =>
     request.delete<any, void>(`/finance/category/${id}`)
 }
+
+// ==================== 应收应付（2027-01-02 补，issue #12 清单 4） ====================
+//
+// 📌 后端 `ArpController` 挂在 `/finance/arp/**`，全部用 `Result<T>` 包装 ——
+//    用 `unwrap` / `unwrapPage` 解包，与本文件其它接口的解包约定一致。
+
+/** 应收应付单据（字段名与后端 `ArpBillVO` 严格对齐） */
+export interface ArpBill {
+  id: string
+  billNo: string
+  direction: string
+  directionLabel: string
+  partnerType: string
+  partnerId: string
+  partnerName: string
+  orderNo: string
+  currency: string
+  totalAmount: number
+  settledAmount: number
+  writtenOffAmount: number
+  balance: number
+  dueDate: string
+  status: string
+  statusLabel: string
+  overdue: boolean
+  overdueDays: number
+  remark: string
+  createTime: string
+}
+
+export interface ArpBillQuery {
+  current: number
+  size: number
+  direction?: string
+  partnerType?: string
+  partnerId?: string
+  status?: string
+  dueDateFrom?: string
+  dueDateTo?: string
+  overdueOnly?: boolean
+  keyword?: string
+}
+
+export interface ArpBillRequest {
+  direction: string
+  partnerType: string
+  partnerId: string
+  partnerName: string
+  orderNo?: string
+  currency?: string
+  totalAmount: number
+  dueDate?: string
+  remark?: string
+}
+
+/** 核销记录（字段名与后端 `ArpSettlementVO` 严格对齐） */
+export interface ArpSettlement {
+  id: string
+  settlementNo: string
+  billId: string
+  settlementType: string
+  settlementTypeLabel: string
+  accountId: string | null
+  recordId: string | null
+  amount: number
+  settleTime: string
+  reason: string | null
+  remark: string | null
+  createTime: string
+}
+
+export interface ArpSettleRequest {
+  accountId?: string
+  categoryId?: string
+  amount: number
+  settleTime?: string
+  reason?: string
+  remark?: string
+}
+
+/** 往来对账结果（字段名与后端 `ArpReconciliationVO` 严格对齐） */
+export interface ArpReconciliation {
+  partnerType: string
+  partnerId: string
+  partnerName: string
+  startDate: string | null
+  endDate: string | null
+  billTotal: number
+  billSettled: number
+  billWrittenOff: number
+  billBalance: number
+  paymentTotal: number
+  writeoffTotal: number
+  settlementTotal: number
+  difference: number
+  matched: boolean
+  errors: string[] | null
+  billCount: number
+  settlementCount: number
+}
+
+export const financeArpApi = {
+  // 分页查单据
+  listBills: (params: ArpBillQuery) =>
+    request.get<any, { records: ArpBill[]; total: number }>('/finance/arp/bill/list', { params }),
+
+  // 单据详情
+  getBill: (id: string) =>
+    request.get<any, ArpBill>(`/finance/arp/bill/${id}`),
+
+  // 创建单据
+  createBill: (data: ArpBillRequest) =>
+    request.post<any, ArpBill>('/finance/arp/bill', data),
+
+  // 删除单据（已有核销记录的不允许删）
+  deleteBill: (id: string) =>
+    request.delete<any, void>(`/finance/arp/bill/${id}`),
+
+  // 收付款核销（落流水 + 改账户余额）
+  settleByPayment: (billId: string, data: ArpSettleRequest) =>
+    request.post<any, ArpSettlement>(`/finance/arp/bill/${billId}/payment`, data),
+
+  // 坏账核销（不动任何资金账户）
+  settleByWriteOff: (billId: string, data: ArpSettleRequest) =>
+    request.post<any, ArpSettlement>(`/finance/arp/bill/${billId}/writeoff`, data),
+
+  // 撤销核销
+  reverseSettlement: (id: string, reason?: string) =>
+    request.post<any, void>(`/finance/arp/settlement/${id}/reverse`, null, { params: { reason } }),
+
+  // 某张单据的核销记录
+  listSettlements: (billId: string) =>
+    request.get<any, ArpSettlement[]>(`/finance/arp/bill/${billId}/settlements`),
+
+  // 往来对账
+  reconcile: (params: { partnerType: string; partnerId: string; startDate?: string; endDate?: string }) =>
+    request.get<any, ArpReconciliation>('/finance/arp/reconcile', { params })
+}

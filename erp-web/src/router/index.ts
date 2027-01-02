@@ -80,6 +80,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '财务管理' }
       },
       {
+        // 📌 应收应付（issue #12 清单 4）—— 独立页面，不塞进 finance/index.vue
+        path: '/finance/arp',
+        component: () => import('@/views/finance/Arp.vue'),
+        meta: { title: '应收应付' }
+      },
+      {
         path: '/user',
         component: () => import('@/views/user/index.vue'),
         meta: { title: '用户管理' }

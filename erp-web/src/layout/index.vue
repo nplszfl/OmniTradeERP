@@ -80,6 +80,12 @@
           <el-icon><Money /></el-icon>
           <span>财务管理</span>
         </el-menu-item>
+
+        <!-- 📌 应收应付（issue #12 清单 4）—— 独立入口 -->
+        <el-menu-item index="/finance/arp">
+          <el-icon><Money /></el-icon>
+          <span>应收应付</span>
+        </el-menu-item>
         
         <el-menu-item index="/user">
           <el-icon><UserFilled /></el-icon>

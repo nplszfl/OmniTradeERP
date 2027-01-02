@@ -5,11 +5,11 @@
 
 ## 统计
 
-- 后端 HTTP 接口：**484** 个
-- 前端代码真正调用：**208** 处
+- 后端 HTTP 接口：**493** 个
+- 前端代码真正调用：**217** 处
 - 服务间引用：**2** 处
 - 网关路由：**36** 条
-- 疑似死接口：**268** 个
+- 疑似死接口：**267** 个
 
 ## 怎么读这份清单
 
@@ -368,7 +368,7 @@
 | GET | `/api/v1/live-streams/stream/{streamId}` | 该模块有 `@Scheduled`，可能内部触发 |
 | GET | `/api/v1/tiktok-shop/shop/{shopId}` | 该模块有 `@Scheduled`，可能内部触发 |
 
-### erp-supplier-service（6 个）
+### erp-supplier-service（5 个）
 
 | 方法 | 路径 | 备注 |
 |---|---|---|
@@ -377,7 +377,6 @@
 | PUT | `/supplier/purchase/{id}` |  |
 | DELETE | `/supplier/purchase/{id}` |  |
 | POST | `/supplier/purchase/{id}/item` |  |
-| POST | `/supplier/purchase/{id}/payment` |  |
 
 ### erp-tenant-service（26 个）
 
