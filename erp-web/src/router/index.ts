@@ -60,6 +60,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '仓库管理' }
       },
       {
+        // 📌 采购退货 / 销售退货（issue #12 清单 2）—— 独立页面
+        path: '/warehouse/return',
+        component: () => import('@/views/warehouse/Return.vue'),
+        meta: { title: '退货管理' }
+      },
+      {
         path: '/logistics',
         component: () => import('@/views/logistics/Logistics.vue'),
         meta: { title: '物流管理' }

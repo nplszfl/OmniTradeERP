@@ -37,8 +37,8 @@ discussions/16 | gates = 93           # 英文欢迎帖（2026-12-20 由 81 改�
 #    而这条托管帖一直原样留着 → 中文访客读到的是仓库自己已经否认的说法。
 discussions/18 | microservices = 23          # 2026-12-24 实测（原帖即 23，无漂移，登记以防以后漂）
 discussions/18 | gates = 93                 # 原文 85 → 2026-12-24 改正（漂了 20 天）；同日新增第 94 道 → 93
-discussions/18 | tables = 114               # 原文 113 → 2026-12-24 改正为 112 → 2027-01-02 新增 fin_arp_bill/fin_arp_settlement 后为 114
-discussions/18 | unit_tests = 1209          # 原文 1153 → 2026-12-24 改正为 1189 → 2027-01-02 新增 ArpServiceTest 20 个 @Test 后为 1209
+discussions/18 | tables = 116               # 原文 113 → 2026-12-24 改正为 112 → 2027-01-02 新增 fin_arp_bill/fin_arp_settlement 后为 114 → 同日新增 wms_return_order/wms_return_detail 后为 116
+discussions/18 | unit_tests = 1240          # 原文 1153 → 2026-12-24 改正为 1189 → 2027-01-02 新增 ArpServiceTest 20 个后为 1209 → 同日新增 ReturnServiceTest 31 个后为 1240
 discussions/18 | order_sync_platforms = 2   # 原文 5（谎报）→ 2026-12-24 改正
 
 # 📌 **已知未登记项**（诚实标注 —— 这些页面也宣称了数字，但没登记/不在判据范围内）：

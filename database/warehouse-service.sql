@@ -2,13 +2,14 @@
 -- 仓库服务 (erp-warehouse-service) 数据库初始化脚本
 -- MySQL 8.0+
 --
--- 覆盖 13 张 wms_* 表：
+-- 覆盖 15 张 wms_* 表：
 --   wms_warehouse / wms_warehouse_location / wms_inventory_batch / wms_packing_material
 --   wms_wave_picking / wms_wave_picking_detail
 --   wms_inbound_order / wms_inbound_detail
 --   wms_outbound_order / wms_outbound_detail
 --   wms_stock_transfer / wms_stock_transfer_detail
---   wms_inventory_check_result
+--   wms_inventory_check / wms_inventory_check_result
+--   wms_return_order / wms_return_detail   ← 2027-01-02 补（issue #12 清单 2）
 --
 -- id 生成策略：
 --   IdType.AUTO       → BIGINT AUTO_INCREMENT（wms_warehouse / location / batch /
@@ -382,3 +383,81 @@ CREATE TABLE wms_inventory_check_result (
     KEY idx_check_result_check (check_id),
     KEY idx_check_result_location (warehouse_id, location_code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='库存盘点结果';
+
+-- ===================================================
+-- 采购退货 / 销售退货（2027-01-02 补，issue #12 清单 2）
+-- ===================================================
+-- 📌 **为什么需要这两张表**：
+--    改之前 `InboundType.RETURN` / `OutboundType.RETURN` 只是**两个枚举值**，
+--    没有任何退货单实体 —— 也就是说「客户退货」「供应商退货」这件事在库里不存在，
+--    只能靠手工建一张普通出入库单顶着。
+--    而退货和普通出入库**在业务上根本不是一回事**：
+--      · 销售退货要**退钱给客户**（涉及退款金额 / 原订单 / 退款方式）
+--      · 采购退货要**向供应商要钱**（涉及扣减应付）
+--      · 退货要能**追溯到原始单据**（退的是哪一单的哪一批货）
+--      · 退货有独立的状态机（申请 → 审核 → 收货/发货 → 退款 → 完成）
+--    这些字段在 wms_inbound_order / wms_outbound_order 里**一个都没有**。
+--
+-- 📌 **为什么独立成表而不是给 wms_inbound_order 加列**：
+--    出入库单是**库存动作**的凭证（货动了），退货单是**业务单据**（钱要退）。
+--    一张退货单会**生成**一张出入库单（采购退货 → 退货出库；销售退货 → 退货入库），
+--    所以两者是 1:1 的上下游，不是同一件事。
+--    混在一张表里，退货特有的字段（退款金额 / 原单号 / 退货原因 / 审核人）
+--    对 95% 的普通出入库单都是空的。
+
+-- ---------------- 退货单 ----------------
+DROP TABLE IF EXISTS wms_return_order;
+CREATE TABLE wms_return_order (
+    id BIGINT NOT NULL PRIMARY KEY COMMENT '雪花ID',
+    return_no VARCHAR(50) NOT NULL COMMENT '退货单号',
+    return_type VARCHAR(30) NOT NULL COMMENT '退货类型 SALES 销售退货 / PURCHASE 采购退货',
+    warehouse_id BIGINT NOT NULL COMMENT '仓库ID',
+    partner_type VARCHAR(20) NOT NULL COMMENT '往来单位类型 CUSTOMER / SUPPLIER',
+    partner_id BIGINT COMMENT '往来单位ID',
+    partner_name VARCHAR(200) COMMENT '往来单位名称',
+    original_order_no VARCHAR(100) COMMENT '原订单号',
+    original_outbound_no VARCHAR(50) COMMENT '原出库单号（销售退货）',
+    original_inbound_no VARCHAR(50) COMMENT '原入库单号（采购退货）',
+    generated_inbound_id BIGINT COMMENT '生成的入库单ID（销售退货：货退回仓库）',
+    generated_outbound_id BIGINT COMMENT '生成的出库单ID（采购退货：货退给供应商）',
+    return_reason VARCHAR(500) COMMENT '退货原因',
+    total_quantity INT DEFAULT 0 COMMENT '退货总数量',
+    refund_amount DECIMAL(18,2) DEFAULT 0 COMMENT '应退/应收金额',
+    refunded_amount DECIMAL(18,2) DEFAULT 0 COMMENT '已退/已收金额',
+    status VARCHAR(20) NOT NULL DEFAULT 'APPLIED' COMMENT '状态 APPLIED/APPROVED/REJECTED/RECEIVED/SHIPPED/COMPLETED/CANCELLED',
+    approved_by VARCHAR(50) COMMENT '审核人',
+    approved_time DATETIME COMMENT '审核时间',
+    reject_reason VARCHAR(500) COMMENT '驳回原因',
+    completed_time DATETIME COMMENT '完成时间',
+    remark VARCHAR(500) COMMENT '备注',
+    create_time DATETIME COMMENT '创建时间',
+    update_time DATETIME COMMENT '更新时间',
+    UNIQUE KEY uk_return_no (return_no),
+    KEY idx_return_warehouse (warehouse_id, status),
+    KEY idx_return_type_status (return_type, status),
+    KEY idx_return_partner (partner_type, partner_id),
+    KEY idx_return_original_order (original_order_no),
+    KEY idx_return_create_time (create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='退货单';
+
+-- ---------------- 退货明细 ----------------
+DROP TABLE IF EXISTS wms_return_detail;
+CREATE TABLE wms_return_detail (
+    id BIGINT NOT NULL PRIMARY KEY COMMENT '雪花ID',
+    return_order_id BIGINT NOT NULL COMMENT '退货单ID',
+    product_id BIGINT NOT NULL COMMENT '商品ID',
+    sku_code VARCHAR(100) COMMENT 'SKU',
+    product_name VARCHAR(200) COMMENT '商品名称',
+    quantity INT DEFAULT 0 COMMENT '退货数量',
+    original_quantity INT DEFAULT 0 COMMENT '原单数量（用于校验退货数量不超原单）',
+    unit_price DECIMAL(18,4) DEFAULT 0 COMMENT '单价',
+    refund_amount DECIMAL(18,2) DEFAULT 0 COMMENT '应退金额',
+    location_code VARCHAR(50) COMMENT '库位编码',
+    batch_no VARCHAR(50) COMMENT '批次号',
+    item_condition VARCHAR(20) DEFAULT 'GOOD' COMMENT '商品状况 GOOD 完好/DAMAGED 损坏/MISSING_PARTS 缺件',
+    remark VARCHAR(500) COMMENT '备注',
+    create_time DATETIME COMMENT '创建时间',
+    update_time DATETIME COMMENT '更新时间',
+    KEY idx_return_detail_order (return_order_id),
+    KEY idx_return_detail_product (product_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='退货明细';

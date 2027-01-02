@@ -5,11 +5,11 @@
 
 ## 统计
 
-- 后端 HTTP 接口：**493** 个
-- 前端代码真正调用：**217** 处
+- 后端 HTTP 接口：**503** 个
+- 前端代码真正调用：**227** 处
 - 服务间引用：**2** 处
 - 网关路由：**36** 条
-- 疑似死接口：**267** 个
+- 疑似死接口：**263** 个
 
 ## 怎么读这份清单
 
@@ -419,13 +419,11 @@
 | GET | `/user/{id}` |  |
 | POST | `/user/{userId}/departments` |  |
 
-### erp-warehouse-service（45 个）
+### erp-warehouse-service（41 个）
 
 | 方法 | 路径 | 备注 |
 |---|---|---|
 | POST | `/warehouse/inbound/orders` |  |
-| GET | `/warehouse/inbound/orders/page` |  |
-| GET | `/warehouse/inbound/orders/{orderId}/details` |  |
 | POST | `/warehouse/inbound/orders/{orderId}/partial` |  |
 | POST | `/warehouse/inventory/batches` |  |
 | GET | `/warehouse/inventory/batches/expiring` |  |
@@ -454,8 +452,6 @@
 | POST | `/warehouse/materials/{materialId}/inbound` |  |
 | POST | `/warehouse/materials/{materialId}/outbound` |  |
 | POST | `/warehouse/outbound/orders` |  |
-| GET | `/warehouse/outbound/orders/page` |  |
-| GET | `/warehouse/outbound/orders/{orderId}/details` |  |
 | GET | `/warehouse/stock-transfer/page` |  |
 | GET | `/warehouse/stock-transfer/{transferId}` |  |
 | POST | `/warehouse/stock-transfer/{transferId}/execute` |  |

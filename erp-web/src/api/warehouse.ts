@@ -107,3 +107,109 @@ export const warehouseApi = {
   deleteLocation: (id: string) =>
     request.delete<any, void>(`/warehouse/location/${id}`)
 }
+
+// ==================== 退货（2027-01-02 补，issue #12 清单 2） ====================
+//
+// 📌 后端 `ReturnController` 挂在 `/warehouse/return/**`，全部用 `Result<T>` 包装 ——
+//    用 `unwrap` / `unwrapPage` 解包，与本文件其它接口的解包约定一致。
+
+/** 退货单（字段名与后端 `ReturnOrder` 实体严格对齐） */
+export interface ReturnOrder {
+  id: string
+  returnNo: string
+  returnType: string
+  warehouseId: string
+  partnerType: string
+  partnerId: string | null
+  partnerName: string
+  originalOrderNo: string | null
+  originalOutboundNo: string | null
+  originalInboundNo: string | null
+  generatedInboundId: string | null
+  generatedOutboundId: string | null
+  returnReason: string
+  totalQuantity: number
+  refundAmount: number
+  refundedAmount: number
+  status: string
+  approvedBy: string | null
+  approvedTime: string | null
+  rejectReason: string | null
+  completedTime: string | null
+  remark: string | null
+  createTime: string
+  updateTime: string
+}
+
+/** 退货明细（字段名与后端 `ReturnDetail` 实体严格对齐） */
+export interface ReturnDetail {
+  id: string
+  returnOrderId: string
+  productId: string
+  skuCode: string | null
+  productName: string | null
+  quantity: number
+  originalQuantity: number | null
+  unitPrice: number
+  refundAmount: number
+  locationCode: string | null
+  batchNo: string | null
+  itemCondition: string
+  remark: string | null
+  createTime: string
+}
+
+export interface ReturnOrderRequest {
+  order: Partial<ReturnOrder>
+  details: Partial<ReturnDetail>[]
+}
+
+export const warehouseReturnApi = {
+  // 创建退货单（状态 APPLIED 待审核）
+  createReturnOrder: (data: ReturnOrderRequest) =>
+    request.post<any, string>('/warehouse/return/orders', data),
+
+  // 退货单详情
+  getReturnOrder: (id: string) =>
+    request.get<any, ReturnOrder>(`/warehouse/return/orders/${id}`),
+
+  // 分页查退货单
+  listReturnOrders: (params: {
+    current: number
+    size: number
+    warehouseId?: string
+    returnType?: string
+    status?: string
+  }) =>
+    request.get<any, { records: ReturnOrder[]; total: number }>('/warehouse/return/orders/page', { params }),
+
+  // 退货明细
+  getReturnDetails: (id: string) =>
+    request.get<any, ReturnDetail[]>(`/warehouse/return/orders/${id}/details`),
+
+  // 审核通过
+  approve: (id: string, approver: string) =>
+    request.post<any, void>(`/warehouse/return/orders/${id}/approve`, null, { params: { approver } }),
+
+  // 审核驳回
+  reject: (id: string, approver: string, rejectReason: string) =>
+    request.post<any, void>(`/warehouse/return/orders/${id}/reject`, null, {
+      params: { approver, rejectReason }
+    }),
+
+  // 收发货（生成出入库单并真正动库存 —— 整个流程里唯一动库存的一步）
+  receiveOrShip: (id: string) =>
+    request.post<any, string>(`/warehouse/return/orders/${id}/receive-ship`),
+
+  // 登记退款（可分多次）
+  recordRefund: (id: string, data: { amount: number; remark?: string }) =>
+    request.post<any, void>(`/warehouse/return/orders/${id}/refund`, data),
+
+  // 完成退货（要求已收发货 + 款项结清）
+  complete: (id: string) =>
+    request.post<any, void>(`/warehouse/return/orders/${id}/complete`),
+
+  // 取消退货单（仅已申请/已审核可取消）
+  cancel: (id: string, reason?: string) =>
+    request.post<any, void>(`/warehouse/return/orders/${id}/cancel`, null, { params: { reason } })
+}

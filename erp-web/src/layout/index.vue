@@ -61,6 +61,8 @@
             <span>仓库管理</span>
           </template>
           <el-menu-item index="/warehouse">仓库列表</el-menu-item>
+          <!-- 📌 采购退货 / 销售退货（issue #12 清单 2）—— 独立入口 -->
+          <el-menu-item index="/warehouse/return">退货管理</el-menu-item>
         </el-sub-menu>
         
         <el-sub-menu index="logistics-group">
