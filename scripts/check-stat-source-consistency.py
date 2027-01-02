@@ -702,14 +702,58 @@ COUNT_WORDS = ("stats", "statistics", "count", "total")
 LIST_WORDS = ("list", "page", "query", "search", "records")
 
 
-def is_count(name):
-    n = name.lower()
-    return any(w in n for w in COUNT_WORDS)
+# 🔴 **判据必须认「词边界」，不能用子串匹配**（2027-01-02 实测踩到的假阳性）：
+#
+#    原来写的是 `any(w in name.lower() for w in COUNT_WORDS)` —— **子串匹配**。
+#    于是 `getAc`**`count`**`s` / `createAc`**`count`**` / `updateAc`**`count`**
+#    全被判成「报条数的接口」：
+#
+#    ```
+#    ❌ 视图 Arp.vue / 命名空间 financeAccountApi
+#         条数接口 : getAccounts() → /finance/account/list
+#                    数的表 = fin_account
+#         页面列表涉及的表: fin_arp_bill
+#         ⚠️ 对不上   : fin_account
+#    ```
+#
+#    → **误报**：`getAccounts` 拉的是账户下拉框，根本不是「说 N 条」的统计数字。
+#      而 `Arp.vue` 页面上的数字（单据数/金额）来自 `fin_arp_bill`，
+#      两者本来就不该是同一张表 —— 判据把不相干的两个接口配成了一对。
+#
+#    📌 **为什么这个假阳性很危险**（规则 99：假阳性比假阴性危险）：
+#    它是**新增页面就会触发**的 —— 任何页面只要引一个含 `account`/`count` 的
+#    列表方法，闸门就红。开发者只会被逼着**把方法改名**（`getAccounts` → `fetchAccounts`），
+#    而不是去修真的口径问题 → 闸门变成噪音，然后被删掉。
+#
+#    ✅ **修法 = 认词边界，而不是放宽判据**：
+#    把函数名按驼峰/下划线切成词，**只认完整的词**等于 COUNT_WORDS 之一。
+#      `getAccounts`  → [get, accounts]      → 无 count 词 → 不算条数接口 ✅
+#      `getStats`     → [get, stats]         → stats      → 算 ✅
+#      `countByCountry` → [count, by, country] → count    → 算 ✅
+#      `getAccountStats` → [get, account, stats] → stats   → 算 ✅（真条数接口没被误伤）
+#    真缺陷形状（`getStats` 数 A 表、`list` 查 B 表）**照样抓得到**。
+def _words(name):
+    """把 `getAccountStats` / `get_account_stats` 切成 ['get', 'account', 'stats']。"""
+    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", name)
+    return [w for w in re.split(r"[^A-Za-z0-9]+", spaced.lower()) if w]
 
 
-def is_list(name):
-    n = name.lower()
-    return any(w in n for w in LIST_WORDS)
+def is_count(name, path=None):
+    if any(w in COUNT_WORDS for w in _words(name)):
+        return True
+    # 📌 **路径也要看** —— 函数名和路径可以完全脱节：
+    #    `getAccounts()` 打的路径是 `/finance/account/list`（**是列表**），
+    #    但函数名里没有 list 词 → 只看函数名会两头都判不出来。
+    #    2027-01-02 实测：注入「getStats 数 A 表 + getAccounts 查 B 表」这个
+    #    真缺陷形状，闸门**照样绿** —— 因为 counts 有、lists 空 → `continue`。
+    return bool(path) and any(w in COUNT_WORDS for w in _words(path))
+
+
+def is_list(name, path=None):
+    if any(w in LIST_WORDS for w in _words(name)):
+        return True
+    # 📌 同上：`/finance/account/list` 必须被认成列表，否则真缺陷形状漏报。
+    return bool(path) and any(w in LIST_WORDS for w in _words(path))
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -784,9 +828,9 @@ def main():
             ep, bpath, route = resolve(fpath, http)
             if ep is None:
                 continue
-            if is_count(u_fn):
+            if is_count(u_fn, fpath):
                 counts.append((u_ns, u_fn, fpath, ep))
-            elif is_list(u_fn):
+            elif is_list(u_fn, fpath):
                 lists.append((u_ns, u_fn, fpath, ep))
 
         if not counts or not lists:

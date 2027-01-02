@@ -398,7 +398,14 @@ const handleBillSubmit = async () => {
 
   submitLoading.value = true
   try {
-    await financeArpApi.createBill({ ...billForm })
+    // 📌 **partnerId 必须 String() 转**：`el-input-number` 绑出来的是 number，
+    //    而 `ArpBillRequest.partnerId` 声明成 string —— 后端 Long id 统一序列化成
+    //    字符串（`check-id-precision.py` 守这条，number 会丢 19 位雪花 ID 的精度）。
+    //    这里与 `handleReconcile` 里的 `String(reconForm.partnerId)` 保持同一写法。
+    await financeArpApi.createBill({
+      ...billForm,
+      partnerId: String(billForm.partnerId)
+    })
     ElMessage.success('创建成功')
     billDialogVisible.value = false
     loadBills()
