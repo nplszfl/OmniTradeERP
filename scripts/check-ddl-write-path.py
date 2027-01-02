@@ -145,6 +145,87 @@ KNOWN_INTENTIONAL = {
     ),
 }
 
+# ══════════════════════════════════════════════════════════════════════
+# 🔴 **2027-01-02 补：`database/init.sql` 也在判据范围内**
+#
+#    改之前本闸门**只扫 `*-service.sql`**（`if not sql_name.endswith("-service.sql"): continue`），
+#    而 `database/init.sql` 里建了 **23 张表**、**被全部 6 个 compose 文件挂载执行**
+#    （`docker-compose.yml` / `full` / `lite` / `minimal` / `prod` / `test` / `audit`）
+#    → 这些表**在真实库里存在**，却**完全在闸门视野之外**。
+#
+#    实测（2027-01-02）：`init.sql` 的 23 张表里有 **7 张**既无实体也无写路径，
+#    其中 6 张是化石表、1 张（`t_platform_product_mapping`）是真缺口。
+#    而闸门当时的输出是「完全没人提到的表：**0** 张」—— **它什么都没查，却报全绿**。
+#
+#    📌 **这就是 skill 里反复强调的「假绿比没有闸门更糟」**：
+#    报「0 张」和「真的有 0 张」在输出上长得一模一样，
+#    但前者是「我没看」，后者是「我看了，没有」。
+#
+# ══════════════════════════════════════════════════════════════════════
+
+# 📌 `init.sql` 按**库名**归属模块（`USE \`erp_order\`;` 之后的表属于该模块）。
+#    这与 `*-service.sql` 按**文件名**归属不同，所以要单独一张映射表。
+INIT_SQL_DB_TO_MODULE = {
+    "erp_order": "erp-order-service",
+    "erp_product": "erp-product-service",
+    "erp_inventory": "erp-inventory-service",
+    "erp_warehouse": "erp-warehouse-service",
+    "erp_user": "erp-user-service",
+    "erp_finance": "erp-finance-service",
+    "erp_platform": "erp-platform-service",
+}
+
+# 📌 **化石表** —— `init.sql` 里的历史遗留，已被各模块 `*-service.sql` 的表**取代**。
+#    ⚠️ **刻意不接线**：给它们补实体会造出**第二套数据模型** ——
+#    两套库存表/仓库表并存时，写哪一套、读哪一套都没有权威答案，
+#    数据会静默分叉（`t_inventory` 有 100 件、`erp_inventory` 有 80 件，
+#    而没有任何代码会告诉你该信哪个）。
+#
+#    ⚠️ **但也不许悄悄消失**：它们仍然在真实库里建着，
+#    所以必须在白名单里**逐条写清「被谁取代」** ——
+#    理由消失（模块表被删/改名）的那一刻，这条豁免就该被质疑。
+KNOWN_FOSSIL_IN_INIT = {
+    ("erp-inventory-service", "t_inventory"): (
+        "被 `inventory-service.sql` 的 `erp_inventory` 取代（活库存表，"
+        "见 InventoryServiceImpl）。化石表在库里仍会建出来，但无代码读写。"
+    ),
+    ("erp-inventory-service", "t_inventory_log"): (
+        "被 `inventory-service.sql` 的 `erp_inventory_log` 取代（库存变动流水）。"
+    ),
+    ("erp-warehouse-service", "t_warehouse"): (
+        "被 `warehouse-service.sql` 的 `wms_warehouse` 取代（见 WarehouseServiceImpl）。"
+    ),
+    ("erp-warehouse-service", "t_warehouse_in_out"): (
+        "被 `wms_inbound_order` / `wms_outbound_order` 取代 —— "
+        "出入库单是「库存动作的凭证」，比这张笼统的 in/out 表多了类型、状态、明细。"
+    ),
+    ("erp-warehouse-service", "t_warehouse_in_out_item"): (
+        "被 `wms_inbound_detail` / `wms_outbound_detail` 取代（同上）。"
+    ),
+    ("erp-finance-service", "t_finance_flow"): (
+        "被 `finance-service.sql` 的 `fin_record` 取代 —— "
+        "`fin_record` 多了账户余额快照（before/after）、分类、状态机，"
+        "能支撑 `reconcile()` 的余额连续性校验，这张表做不到。"
+    ),
+    ("erp-product-service", "t_platform_product_mapping"): (
+        "被 `t_product_platform_sku`（实体 `ProductPlatformSku`）取代 —— "
+        "两者都是「内部 SKU ↔ 平台 SKU」的映射，字段几乎一一对应："
+        "`internal_sku`↔`sku_id`、`platform`↔`platform`、`shop_id`↔`shop_id`、"
+        "`platform_sku`↔`platform_sku`、`platform_product_id`↔`platform_product_id`。"
+        "\n"
+        "⚠️ **而且它的 `internal_sku` 与库里真实字段对不上**：`t_product_sku` 的"
+        "唯一标识是 `sku_code`（VARCHAR + UNIQUE），而这张表用 `internal_sku` —— "
+        "接线就要先决定「internal_sku 到底指 sku_code 还是 sku_id」，"
+        "而 `t_product_sku` 里**没有** `internal_sku` 这一列（只有 `id` 和 `sku_code`）。"
+        "\n"
+        "⚠️ **它多一个 UNIQUE(internal_sku, platform, shop_id)，而 `t_product_platform_sku` 没有** —— "
+        "也就是说接线后会变成「同一个内部 SKU 在同一平台同一店铺有两条映射」，"
+        "订单同步按哪一条查平台 SKU 就成了不确定的。"
+        "\n"
+        "→ 正确做法是**给 `t_product_platform_sku` 补 UNIQUE**，而不是复活这张表。"
+    ),
+}
+
 
 def strip_sql_comments(sql: str) -> str:
     """去掉 -- 行注释、# 行注释、/* */ 块注释。"""
@@ -245,6 +326,62 @@ def collect_orphans():
                     "table": table,
                     "module": module_name,
                 })
+
+    # ══════════════════════════════════════════════════════════════
+    # 📌 **2027-01-02 补：`database/init.sql` 的表也扫**
+    #
+    #    它按**库名**归属模块（`USE \`erp_order\`;` 之后的表属于该模块），
+    #    与 `*-service.sql` 按文件名归属不同。
+    # ══════════════════════════════════════════════════════════════
+    init_path = os.path.join(DB_DIR, "init.sql")
+    if os.path.exists(init_path):
+        try:
+            with open(init_path, encoding="utf-8") as fh:
+                init_raw = strip_sql_comments(fh.read())
+        except (OSError, UnicodeDecodeError):
+            init_raw = ""
+
+        # 按 USE `<db>`; 切分，追踪每张表属于哪个库
+        cur_db = None
+        for line in init_raw.split("\n"):
+            m_use = re.search(r"USE\s+`?(\w+)`?\s*;", line, re.I)
+            if m_use:
+                cur_db = m_use.group(1).lower()
+                continue
+            m_ct = CREATE_TABLE_RE.search(line)
+            if not m_ct:
+                continue
+            table = m_ct.group(1).lower()
+            if table in IGNORED_TABLES:
+                continue
+            module_name = INIT_SQL_DB_TO_MODULE.get(cur_db or "")
+            if module_name is None:
+                # 库名不在映射表里 → 无法归属，跳过（并保持静默，避免误报）
+                continue
+            module = os.path.join(ROOT, module_name)
+            if not os.path.isdir(module):
+                continue
+            blob = java_sources(module)
+            if not blob:
+                continue
+
+            # 📌 化石表白名单（逐条写了「被谁取代」）
+            if (module_name, table) in KNOWN_FOSSIL_IN_INIT:
+                intentional.append({
+                    "sql_file": "init.sql",
+                    "table": table,
+                    "module": module_name,
+                    "reason": KNOWN_FOSSIL_IN_INIT[(module_name, table)],
+                })
+                continue
+
+            if table not in blob.lower():
+                orphans.append({
+                    "sql_file": "init.sql",
+                    "table": table,
+                    "module": module_name,
+                })
+
     return orphans, intentional
 
 
